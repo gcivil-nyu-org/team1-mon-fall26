@@ -73,6 +73,11 @@ def _show(request, conversations, selected):
                 and selected.caregiver.accepting_new_bookings
             ),
             "placeholder": f"Message {other['first_name']}…",
+            # Who opened the chat decides the "No request yet" banner (#337): a
+            # caregiver can start one from an owner's care post.
+            "owner_started": (
+                bool(history) and history[0].sender_id == selected.owner_id
+            ),
         },
     )
 
