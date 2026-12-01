@@ -38,11 +38,8 @@
                     <div class="service-management-top">
                         <span class="service-management-icon">🐾</span>
 
-                        {% if service.price == None %}
-                            <span class="service-status service-status-draft">
-                                Draft
-                            </span>
-                        {% elif service.is_active %}
+                        {# #313: a service with no price is still live (prices are optional), so it isn't called a Draft. #}
+                        {% if service.is_active %}
                             <span class="service-status service-status-active">
                                 Active
                             </span>
@@ -64,6 +61,11 @@
                         <p class="service-management-price">
                             Price not set
                         </p>
+                        {% if service.is_active %}
+                            <p class="service-management-note">
+                                Owners can still request it. You agree on the price together.
+                            </p>
+                        {% endif %}
                     {% endif %}
 
                     <p class="service-management-description">
