@@ -52,6 +52,18 @@ def booking_create(request):
     if request.method == "POST":
         form = BookingRequestForm(request.POST, owner=request.user)
         if form.is_valid():
+            # A pet can't be in someone else's care at the same time.
+            pets = form.cleaned_data["pets"]
+            clash = Booking.accepted_care_clash(
+                pets, form.cleaned_data["start_time"], form.cleaned_data["end_time"]
+            )
+            if clash is not None:
+                form.add_error(
+                    None,
+                    f"{clash.clash_message(pets)} Pick another time, "
+                    "or cancel that booking first.",
+                )
+        if form.is_valid():
             booking = form.save(commit=False)
             booking.owner = request.user
             booking.status = Booking.Status.PENDING
@@ -345,6 +357,19 @@ def booking_respond(request, pk):
                 messages.error(
                     request,
                     "You already accepted a booking that overlaps this time.",
+                )
+                return redirect(next_url or booking)
+            # The owner may have asked other caregivers too; once one of
+            # them accepted, the pet is taken for that time.
+            pets = booking.all_pets
+            pet_clash = Booking.accepted_care_clash(
+                pets, booking.start_time, booking.end_time, exclude=booking
+            )
+            if pet_clash is not None:
+                messages.error(
+                    request,
+                    f"{pet_clash.clash_message(pets)} "
+                    "This request can't be accepted, so you can decline it.",
                 )
                 return redirect(next_url or booking)
             new_status = Booking.Status.ACCEPTED

@@ -15,7 +15,12 @@
   {% if form.errors %}
     <div class="alert alert-error" role="alert">
       <span class="alert-icon" aria-hidden="true">!</span>
-      <span><strong>Almost there.</strong> Check the highlighted fields.</span>
+      {% if form.non_field_errors %}
+        {# Problems with the request as a whole, like a pet already in care then. #}
+        <span>{% for error in form.non_field_errors %}{{ error }}{% if not forloop.last %} {% endif %}{% endfor %}</span>
+      {% else %}
+        <span><strong>Almost there.</strong> Check the highlighted fields.</span>
+      {% endif %}
     </div>
   {% endif %}
 
