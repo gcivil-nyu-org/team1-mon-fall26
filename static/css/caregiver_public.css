@@ -58,6 +58,16 @@
   letter-spacing: -0.13px;
 }
 
+/* #303: on their own profile, caregivers get to My Services to set prices. */
+.caregiver-services-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.caregiver-prices-link { display: inline-flex; align-items: center; gap: 6px; }
+
 /* ---------- Header card ---------- */
 
 .caregiver-header-card {
