@@ -1570,6 +1570,13 @@ img.pet-initial-large {
     margin-bottom: 12px;
 }
 
+/* #313: an active service without a price is still live. */
+.service-management-note {
+    margin: -6px 0 12px;
+    color: #806e66;
+    font-size: 13px;
+}
+
 .service-management-description {
     color: #8b7970;
     font-size: 13px;
@@ -1599,11 +1606,6 @@ img.pet-initial-large {
 .service-status-active {
     background: #d9f2e5;
     color: #216b47;
-}
-
-.service-status-draft {
-    background: #fff0c9;
-    color: #8a6119;
 }
 
 .service-status-inactive {
