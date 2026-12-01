@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -47,6 +47,7 @@ from .search import (
     searchable_caregivers,
     sort_caregivers,
 )
+from .visibility import hidden
 
 
 def _neighborhood_label(neighborhood, borough):
@@ -235,6 +236,9 @@ def set_accepting_requests(request, pk):
 @login_required
 def caregiver_profile_detail(request, pk):
     caregiver = get_object_or_404(CaregiverProfile, pk=pk)
+    # Deleted and restricted caregivers are gone for everyone but admins.
+    if hidden(caregiver) and not request.user.is_staff:
+        raise Http404
 
     # Only services the caregiver currently offers (unpicked ones are switched off).
     provided_services = CaregiverService.objects.filter(

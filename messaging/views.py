@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from bookings.models import Booking
 from caregivers.models import CaregiverProfile
+from caregivers.visibility import without_hidden
 
 from reports.models import Report
 from .inbox import by_day, conversations_for, counterpart, describe, inbox
@@ -117,9 +118,10 @@ def latest_message(request, pk):
 @login_required
 def message_caregiver(request, caregiver_pk):
     """An owner asks a caregiver questions before requesting care."""
-    # Deleted (inactive) caregiver accounts can't be messaged.
+    # Deleted and restricted caregiver accounts can't be messaged.
     caregiver = get_object_or_404(
-        CaregiverProfile, pk=caregiver_pk, user__isnull=False, user__is_active=True
+        without_hidden(CaregiverProfile.objects.filter(user__isnull=False)),
+        pk=caregiver_pk,
     )
     if caregiver.user_id == request.user.pk or getattr(
         request.user, "caregiver_profile", None

@@ -4,6 +4,7 @@ from django import forms
 from django.utils import timezone
 
 from caregivers.models import CaregiverProfile, CaregiverService, ServiceType
+from caregivers.visibility import without_hidden
 from pets.models import Pet
 
 from .availability import covered_by_availability
@@ -107,9 +108,10 @@ class BookingRequestForm(forms.ModelForm):
             .select_related("pet_type")
             .order_by("name", "pk")
         )
-        # Owners can't send a request to their own caregiver profile.
+        # Owners can't send a request to their own caregiver profile, nor to
+        # deleted or restricted caregivers.
         self.fields["caregiver"].queryset = (
-            CaregiverProfile.objects.filter(accepting_new_bookings=True)
+            without_hidden(CaregiverProfile.objects.filter(accepting_new_bookings=True))
             .exclude(user=owner)
             .order_by("name")
         )
