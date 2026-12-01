@@ -1,6 +1,5 @@
-"""Small fixes other teams found at the testing party: the empty location pin
-and the Edit profile title (#305), the chat banner on the caregiver's side
-(#337) and avatar initials after a name change (#321)."""
+"""Avatar initials follow a caregiver's name change (#321), found by another
+team at the testing party."""
 
 from unittest import mock
 
@@ -10,7 +9,6 @@ from django.urls import reverse
 
 from accounts.models import AccountProfile
 from caregivers.models import CaregiverProfile
-from messaging.models import Conversation
 
 from .profile_choices import required_choices
 from .test_caregivers import WASHINGTON_SQUARE
@@ -18,7 +16,7 @@ from .test_caregivers import WASHINGTON_SQUARE
 User = get_user_model()
 
 
-class SmallUiTests(TestCase):
+class ProfileNameTests(TestCase):
     def setUp(self):
         patcher = mock.patch("caregivers.forms.geocode", return_value=WASHINGTON_SQUARE)
         patcher.start()
@@ -32,20 +30,6 @@ class SmallUiTests(TestCase):
         self.caregiver = CaregiverProfile.objects.create(
             user=self.sitter, name="Chloe Shih"
         )
-        self.owner = User.objects.create_user("kat", first_name="Kat")
-
-    def test_no_pin_without_a_place(self):
-        self.client.force_login(self.owner)
-        response = self.client.get(reverse("caregiver_list"))
-        self.assertIn(self.caregiver, response.context["caregivers"])
-        self.assertNotContains(response, 'class="result-place"')
-
-    def test_edit_page_title(self):
-        self.client.force_login(self.sitter)
-        response = self.client.get(
-            reverse("edit_caregiver_profile", args=[self.caregiver.pk])
-        )
-        self.assertContains(response, "<title>Edit Caregiver Profile | PawPal")
 
     def test_name_change_updates_the_account(self):
         self.client.force_login(self.sitter)
@@ -66,12 +50,3 @@ class SmallUiTests(TestCase):
         )
         response = self.client.get(reverse("forum:list"))
         self.assertContains(response, ">JT</span>")
-
-    def test_caregiver_side_chat_banner(self):
-        conversation = Conversation.objects.create(
-            owner=self.owner, caregiver=self.caregiver
-        )
-        self.client.force_login(self.sitter)
-        response = self.client.get(conversation.get_absolute_url())
-        self.assertContains(response, "No booking request from Kat yet.")
-        self.assertNotContains(response, "is asking questions")

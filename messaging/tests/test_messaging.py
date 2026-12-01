@@ -303,6 +303,20 @@ class MessageBeforeServiceTests(MessagingTestData):
         self.assertContains(response, "Pet owner")
         self.assertNotContains(response, ">Request care</a>")
 
+    def test_caregiver_who_started_the_chat_is_the_one_asking(self):
+        # #337: a caregiver can open a chat from an owner's care post.
+        conversation = self.general()
+        self.client.force_login(self.sitter)
+        response = self.client.get(conversation_url(conversation))
+        self.assertContains(response, "You’re asking Kat about their care post.")
+        self.assertNotContains(response, "Kat is asking questions")
+        # Still true once the caregiver writes and the owner answers.
+        self.say(conversation, self.sitter, "Is your cat okay with dogs?")
+        self.say(conversation, self.owner, "Yes, she is.")
+        response = self.client.get(conversation_url(conversation))
+        self.assertContains(response, "You’re asking Kat about their care post.")
+        self.assertNotContains(response, "Kat is asking questions")
+
     def test_profile_page_has_a_message_button(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("caregiver", args=[self.caregiver.pk]))

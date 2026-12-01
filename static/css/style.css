@@ -1576,6 +1576,7 @@ img.pet-initial-large {
     line-height: 1.6;
     margin-bottom: 24px;
     flex-grow: 1;
+    overflow-wrap: anywhere;
 }
 
 .service-management-actions {
@@ -1924,6 +1925,7 @@ img.pet-initial-large {
   margin: 1px 0 0;
   font-size: 13px;
   font-weight: 500;
+  overflow-wrap: anywhere; /* long words wrap inside the card (#336) */
 }
 
 .pet-profile-body .care-card p {
@@ -1935,6 +1937,7 @@ img.pet-initial-large {
   padding-top: 10px;
   border-top: 1px solid var(--line-strong);
   color: #4a3f3b;
+  overflow-wrap: anywhere;
 }
 
 .care-privacy {
@@ -4142,33 +4145,4 @@ img.pet-initial-large {
   border-color: var(--line-strong);
   background: #fff;
   color: var(--muted);
-}
-
-
-/* Long text with no spaces (a pasted link, a typo) wraps inside its card
-   instead of widening the page or being cut off (#336). */
-.care-notes,
-.care-facts dd,
-.co-notes,
-.co-note p,
-.co-fact strong,
-.co-item-copy strong,
-.service-page-description,
-.service-management-description,
-.caregiver-intro,
-.caregiver-header-info h1,
-.caregiver-booking-card h2,
-.caregiver-booking-card p,
-.caregiver-booking-card a,
-.result-title h3 {
-  overflow-wrap: anywhere;
-}
-
-.caregiver-public-main,
-.caregiver-booking-card,
-.caregiver-header-info,
-.care-cards > *,
-.co-layout > *,
-.co-panel {
-  min-width: 0;
 }

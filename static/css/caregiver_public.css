@@ -58,6 +58,16 @@
   letter-spacing: -0.13px;
 }
 
+/* #303: on their own profile, caregivers get to My Services to set prices. */
+.caregiver-services-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.caregiver-prices-link { display: inline-flex; align-items: center; gap: 6px; }
+
 /* ---------- Header card ---------- */
 
 .caregiver-header-card {
@@ -138,6 +148,7 @@
 
 .caregiver-header-info {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* long text can't widen the card (#336) */
   gap: 12px;
   padding: 68px 32px 32px;
 }
@@ -204,6 +215,7 @@
   color: #3d322e;
   font-size: 17px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 /* Own profile: white pencil button, like the pet profile's "Edit profile".

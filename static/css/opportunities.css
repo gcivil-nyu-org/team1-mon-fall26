@@ -246,6 +246,7 @@ main.co-wide {
   font-size: 16px;
   line-height: 1.55;
   white-space: pre-line;
+  overflow-wrap: anywhere; /* long words wrap inside the box (#336) */
 }
 .co-empty-box {
   padding: 14px 16px;
@@ -525,7 +526,7 @@ main.co-wide {
   background: #fff8f4;
 }
 .co-info-row strong { display: block; font-size: 15px; font-weight: 700; }
-.co-info-row p { margin: 3px 0 0; color: #5b4a44; font-size: 15px; white-space: pre-line; }
+.co-info-row p { margin: 3px 0 0; color: #5b4a44; font-size: 15px; white-space: pre-line; overflow-wrap: anywhere; }
 .co-info-icon {
   display: inline-flex;
   align-items: center;
@@ -541,7 +542,7 @@ main.co-wide {
 .co-info-pink { background: var(--pink); color: #7a1f45; }
 .co-note { margin-top: 16px; padding: 15px 16px; border-radius: 16px; background: #faf5f2; }
 .co-note strong { display: block; font-size: 17px; font-weight: 700; }
-.co-note p { margin: 6px 0 0; color: #5b4a44; font-size: 16px; white-space: pre-line; }
+.co-note p { margin: 6px 0 0; color: #5b4a44; font-size: 16px; white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Filters */
 .co-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 0 0 18px; }
