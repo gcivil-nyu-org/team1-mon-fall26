@@ -131,6 +131,19 @@ class OwnerCareInfoTests(TestCase):
             self.assertContains(response, "Check the highlighted fields.")
         self.assertFalse(Pet.objects.exists())
 
+    def test_banner_names_the_right_problem(self):
+        # #302: nothing is blank here, the values are just wrong.
+        response = self.client.post(
+            reverse("pets:create"), self.form_data(age=999, vet_phone="call me maybe")
+        )
+        self.assertContains(response, "Enter an age of 50 years or less.")
+        self.assertContains(response, "Check the highlighted fields.")
+        self.assertNotContains(response, "Required fields can't be left blank.")
+        # A required field left empty still gets the "blank" banner.
+        response = self.client.post(reverse("pets:create"), self.form_data(name=""))
+        self.assertContains(response, "Required fields can't be left blank.")
+        self.assertFalse(Pet.objects.exists())
+
     def test_contact_name_needs_a_phone_number(self):
         response = self.client.post(
             reverse("pets:create"),

@@ -139,6 +139,14 @@ class FindCaregiversPageTests(SearchTestData):
         self.assertContains(response, "Greenwich Village")
         self.assertNotContains(response, "mi away")
 
+    def test_no_location_pin_without_a_location(self):
+        # #305: a caregiver with no neighborhood showed a pin with no text.
+        self.make("Nowhere", "40.730", "-73.996", hood="")
+        response = self.client.get(URL)
+        self.assertIn("Nowhere", self.names(response))
+        # Six caregivers, but only the five with a location get a pin.
+        self.assertContains(response, 'class="result-place"', 5)
+
     def test_hides_caregivers_who_cannot_take_requests(self):
         self.make("NoAccount", "40.730", "-73.996", user=False)
         self.make("Busy", "40.730", "-73.996", accepting_new_bookings=False)

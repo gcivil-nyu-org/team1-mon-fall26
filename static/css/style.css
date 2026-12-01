@@ -1576,6 +1576,7 @@ img.pet-initial-large {
     line-height: 1.6;
     margin-bottom: 24px;
     flex-grow: 1;
+    overflow-wrap: anywhere;
 }
 
 .service-management-actions {
@@ -1924,6 +1925,7 @@ img.pet-initial-large {
   margin: 1px 0 0;
   font-size: 13px;
   font-weight: 500;
+  overflow-wrap: anywhere; /* long words wrap inside the card (#336) */
 }
 
 .pet-profile-body .care-card p {
@@ -1935,6 +1937,7 @@ img.pet-initial-large {
   padding-top: 10px;
   border-top: 1px solid var(--line-strong);
   color: #4a3f3b;
+  overflow-wrap: anywhere;
 }
 
 .care-privacy {
