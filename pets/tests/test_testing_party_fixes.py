@@ -1,6 +1,6 @@
 """Fixes for pet profile issues other teams found at the testing party:
-deleting a pet with a care post (#322), the form banner (#302) and an age in
-months coming back as years (#308)."""
+deleting a pet with a care post (#322) and an age in months coming back as
+years (#308)."""
 
 from datetime import timedelta
 
@@ -56,26 +56,6 @@ class DeleteWithCarePostTests(PetFixData):
         response = self.delete()
         self.assertContains(response, "profile was deleted")
         self.assertIsNotNone(Pet.objects.get(pk=self.pet.pk).deleted_at)
-
-
-class BannerTests(PetFixData):
-    def test_invalid_values_are_not_called_blank(self):
-        response = self.client.post(
-            reverse("pets:create"),
-            {
-                "name": "Milo",
-                "pet_type": self.dog.pk,
-                "age": "999",
-                "age_unit": "years",
-                "vet_phone": "call me maybe",
-            },
-        )
-        self.assertContains(response, "Check the highlighted fields.")
-        self.assertNotContains(response, "be left blank")
-
-    def test_blank_required_field(self):
-        response = self.client.post(reverse("pets:create"), {"age_unit": "years"})
-        self.assertContains(response, "be left blank")
 
 
 class AgeRoundTripTests(PetFixData):

@@ -86,6 +86,13 @@ class FilterByServiceTests(FilterTestData):
         self.assertEqual(self.names(response), ["Alicia", "Marcus"])
         self.assertContains(response, "2 caregivers on PawPal · Pet sitting")
 
+    def test_heading_names_small_mammal_care(self):
+        # #337: the heading named the other services but not this one.
+        small_mammals = ServiceType.objects.get_or_create(name="Small mammal care")[0]
+        self.offer(self.midtown, small_mammals, "20.00")
+        response = self.client.get(URL, {"service": small_mammals.pk})
+        self.assertContains(response, "1 caregiver on PawPal · Small mammal care")
+
     def test_inactive_or_unpriced_services_do_not_count(self):
         response = self.client.get(URL, {"service": self.sitting.pk})
         self.assertNotIn("Priya", self.names(response))

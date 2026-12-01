@@ -183,12 +183,14 @@ class PetForm(forms.ModelForm):
             else:
                 self.initial.update(age=months, age_unit="months")
 
-    def missing_required(self):
-        """Whether a required field was left empty (not just filled in wrong),
-        for the banner at the top of the form (#302)."""
+    @property
+    def has_blank_required_field(self):
+        """True when a required field was left empty, not just filled in wrong
+        (#302), so the banner at the top names the right problem."""
         return any(
-            not (self.data.get(name) or "").strip()
-            for name in ("name", "pet_type", "age")
+            error.code == "required"
+            for errors in self.errors.as_data().values()
+            for error in errors
         )
 
     def clean_photo(self):

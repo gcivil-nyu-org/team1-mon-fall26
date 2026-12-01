@@ -3,23 +3,48 @@
 {% block title %}Edit Service | PawPal{% endblock %}
 
 {% block content %}
-<div class="card" style="max-width: 650px; margin: 40px auto; padding: 30px;">
-    <h1>Edit {{ service.service_type.name }}</h1>
+{# #303: laid out like Add a Service, so changing a price looks the same as setting one. #}
+<div class="service-page">
 
-    <form method="post">
-        {% csrf_token %}
+    <div class="service-page-header">
+        <a class="service-back-link"
+           href="{% url 'services' caregiver.pk %}">
+            ← Back to My Services
+        </a>
 
-        <div class="service-form-fields">
-            {{ form.as_p }}
-        </div>
+        <p class="service-eyebrow">CAREGIVER SERVICES</p>
+        <h1>Edit {{ service.service_type.name }}</h1>
+        <p class="service-subtitle">
+            Change your price or what's included.
+        </p>
+    </div>
 
-        <button type="submit" class="btn btn-dark">
-            Save Changes
-        </button>
-    </form>
+    <section class="card service-editor-card">
+        <form method="post" class="service-editor-form">
+            {% csrf_token %}
 
-    <a href="{% url 'services' caregiver.pk %}">
-        ← Back to My Services
-    </a>
+            {% if form.non_field_errors %}
+                <div class="service-form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="service-form-fields">
+                {{ form.as_p }}
+            </div>
+
+            <div class="service-form-actions">
+                <button type="submit" class="btn btn-dark">
+                    Save Changes
+                </button>
+
+                <a class="service-cancel-link"
+                   href="{% url 'services' caregiver.pk %}">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </section>
+
 </div>
 {% endblock %}
