@@ -181,6 +181,16 @@ class PetForm(forms.ModelForm):
             else:
                 self.initial.update(age=pet.age_months, age_unit="months")
 
+    @property
+    def has_blank_required_field(self):
+        """True when a required field was left empty, not just filled in wrong
+        (#302), so the banner at the top names the right problem."""
+        return any(
+            error.code == "required"
+            for errors in self.errors.as_data().values()
+            for error in errors
+        )
+
     def clean_photo(self):
         photo = self.cleaned_data.get("photo")
         if photo and photo.size > MAX_PHOTO_MB * 1024 * 1024:
