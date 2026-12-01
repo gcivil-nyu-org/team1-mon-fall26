@@ -7,6 +7,8 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from accounts.models import AccountProfile
+
 from .test_caregivers import CaregiverTestData
 
 
@@ -37,6 +39,8 @@ class ServicePricesLinkTests(CaregiverTestData):
 
     def test_create_profile_has_no_link_yet(self):
         new = get_user_model().objects.create_user("new", password="pw-12345!")
+        # Only caregiver accounts can open the create page (#359).
+        AccountProfile.objects.create(user=new, role=AccountProfile.Role.CAREGIVER)
         self.client.force_login(new)
         response = self.client.get(reverse("create_caregiver_profile"))
         self.assertNotContains(response, "Set a price for each one on")
