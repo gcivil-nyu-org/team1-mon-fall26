@@ -42,6 +42,10 @@ def delete_account(user):
         )
         profile.accepting_new_bookings = False
         profile.save(update_fields=["accepting_new_bookings"])
+        # Owners shouldn't see them as interested in their care posts anymore.
+        profile.opportunity_interests.filter(is_active=True).update(
+            is_active=False, updated_at=now
+        )
 
     # Caregivers they messaged shouldn't keep seeing where they live, and the
     # address on their profile (#47) isn't kept either.

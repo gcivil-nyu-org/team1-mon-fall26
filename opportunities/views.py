@@ -14,6 +14,14 @@ from .forms import CareOpportunityForm
 from .models import CareOpportunity, CareOpportunityInterest
 from django.urls import reverse
 
+# Interest that owners see: still active, from a caregiver whose account
+# wasn't deleted (#48) or restricted (#92).
+SHOWN_INTEREST = Q(
+    interests__is_active=True,
+    interests__caregiver__user__is_active=True,
+    interests__caregiver__user__account_profile__restricted_at__isnull=True,
+)
+
 
 def _without_hidden_owners(posts):
     """Leave out care posts whose owner's account was deleted (#48) or
@@ -35,9 +43,7 @@ def _render_opportunity_list(
     opportunities = list(
         CareOpportunity.objects.filter(owner=request.user)
         .select_related("pet", "pet__pet_type", "service_type")
-        .annotate(
-            interest_count=Count("interests", filter=Q(interests__is_active=True))
-        )
+        .annotate(interest_count=Count("interests", filter=SHOWN_INTEREST))
         .order_by("-created_at")
     )
     open_posts = [
@@ -63,7 +69,10 @@ def _render_opportunity_list(
     # Show only active caregiver interest on the selected owner's care post.
     # The owner filter above ensures no other user's posts are exposed.
     interested_caregivers = (
-        CareOpportunityInterest.objects.filter(opportunity=selected, is_active=True)
+        CareOpportunityInterest.objects.filter(
+            opportunity=selected, is_active=True, caregiver__user__is_active=True
+        )
+        .exclude(caregiver__user__account_profile__restricted_at__isnull=False)
         .select_related("caregiver", "caregiver__user")
         .order_by("pk")
         if selected
