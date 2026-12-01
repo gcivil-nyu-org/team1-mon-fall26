@@ -2,14 +2,15 @@
 
 The account is deactivated rather than removed, because bookings and reviews
 other people can see still point to it. A deactivated user can't log in,
-doesn't show up in caregiver search, and their open bookings are closed so
-nobody waits on them.
+doesn't show up in caregiver search, and their open bookings and care posts
+are closed so nobody waits on them.
 """
 
 from django.db import transaction
 from django.utils import timezone
 
 from bookings.models import Booking
+from opportunities.models import CareOpportunity
 
 from .models import AccountProfile
 
@@ -24,6 +25,10 @@ def delete_account(user):
     upcoming.filter(owner=user, status__in=open_statuses).update(
         status=Booking.Status.CANCELLED, updated_at=now
     )
+    # Their open care posts close, so caregivers stop finding them.
+    CareOpportunity.objects.filter(
+        owner=user, status=CareOpportunity.Status.OPEN
+    ).update(status=CareOpportunity.Status.CLOSED, updated_at=now)
 
     # Requests sent to this user as a caregiver.
     profile = getattr(user, "caregiver_profile", None)
