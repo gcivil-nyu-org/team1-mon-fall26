@@ -181,7 +181,7 @@ def edit_caregiver_profile(request, pk):
 
     return render(
         request,
-        "caregivers/create_profile.html",
+        "caregivers/edit_profile.html",
         {
             "form": form,
             "caregiver": caregiver,

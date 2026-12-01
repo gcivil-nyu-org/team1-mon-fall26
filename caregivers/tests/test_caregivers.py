@@ -277,6 +277,15 @@ class EditCaregiverProfileViewTests(CaregiverTestData):
         self.assertEqual(form.instance, caregiver)
         self.assertIn(self.walking.pk, list(form.initial["selected_services"]))
 
+    def test_edit_page_is_titled_edit(self):
+        # #305: the tab said "Create Caregiver Profile" on the edit page.
+        caregiver = self.make_caregiver(user=self.user)
+        response = self.client.get(
+            reverse("edit_caregiver_profile", args=[caregiver.pk])
+        )
+        self.assertContains(response, "<title>Edit Caregiver Profile | PawPal</title>")
+        self.assertNotContains(response, "Create Caregiver Profile")
+
     def test_unpicked_services_are_switched_off_and_repicked_ones_back_on(self):
         caregiver = self.make_caregiver(user=self.user)
         walk = self.make_service(caregiver, self.walking, price=Decimal("25.00"))
