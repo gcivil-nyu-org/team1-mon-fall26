@@ -1,0 +1,14 @@
+{% load static %}
+{# #304: the "…" menu on your own post or comment (Kat's Figma "Forum Post Menu" and "Forum Comment Menu"). #}
+<details class="forum-more forum-more-{{ kind }}" data-forum-more>
+  <summary class="forum-more-button" title="{{ label }}">
+    <img src="{% static more_icon %}" width="20" height="20" alt="">
+    <span class="visually-hidden">{{ label }}</span>
+  </summary>
+  <div class="forum-more-menu">
+    {% if can_edit %}
+      <a class="forum-more-item" href="{{ edit_href }}"><img src="{% static 'img/forum/pencil.svg' %}" width="18" height="18" alt=""> {{ edit_label }}</a>
+    {% endif %}
+    <a class="forum-more-item is-danger" href="{{ delete_href }}"><img src="{% static 'img/forum/trash.svg' %}" width="18" height="18" alt=""> {{ delete_label }}</a>
+  </div>
+</details>

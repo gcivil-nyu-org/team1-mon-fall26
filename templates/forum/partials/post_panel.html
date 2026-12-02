@@ -5,11 +5,19 @@
     {% include "forum/partials/avatar.html" with person=post large=True %}
     <span class="forum-who">
       <strong>{{ post.author_name }}</strong>
-      <span class="muted">{{ post.author_role }} · <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|ago }}</time></span>
+      <span class="muted">{{ post.author_role }} · <time datetime="{{ post.created_at|date:'c' }}">{{ post.created_at|ago }}</time>{% if post.edited_at %} · Edited{% endif %}</span>
     </span>
     <span class="forum-panel-tags">
       {% if post.is_pinned %}<span class="forum-pinned-pill">{% include "forum/partials/pin_icon.html" with size=11 %} Pinned</span>{% endif %}
       {% include "forum/partials/topic_tag.html" with topic=post.topic label=post.get_topic_display %}
+      {% if owns_post %}
+        {# #304: Edit post / Delete post on your own post. #}
+        {% with pid=post.pk|stringformat:"d" %}
+          {% with edit_href="?post="|add:pid|add:"&edit_post="|add:pid delete_href="?post="|add:pid|add:"&delete_post="|add:pid %}
+            {% include "forum/partials/more_menu.html" with kind="post" label="Post options" more_icon="img/forum/more-post.svg" can_edit=can_post edit_label="Edit post" delete_label="Delete post" %}
+          {% endwith %}
+        {% endwith %}
+      {% endif %}
     </span>
   </header>
   <h2 class="forum-title" id="forum-post-title">{{ post.title }}</h2>
@@ -36,17 +44,45 @@
     {% if comments %}
       <ol class="forum-comment-list">
         {% for comment in comments %}
-          <li class="forum-comment{% if comment.pk == new_comment %} is-new{% endif %}" id="comment-{{ comment.pk }}">
+          {% if comment.pk == editing_comment %}
+            {# #304: Kat's Figma "Edit Comment": the comment turns into a box, with Cancel and Save under it. #}
+            <li class="forum-comment is-mine is-editing" id="comment-{{ comment.pk }}">
+              {% include "forum/partials/avatar.html" with person=comment small=True %}
+              <span class="forum-comment-text">
+                <span class="forum-comment-who"><strong>{{ comment.author_name }}</strong> <span class="muted">· {{ comment.created_at|ago }}{% if comment.edited_at %} · Edited{% endif %}</span></span>
+                <form method="post" action="{% url 'forum:edit_comment' comment.pk %}" class="forum-comment-edit" novalidate data-edit-form>
+                  {% csrf_token %}
+                  <label class="visually-hidden" for="{{ edit_comment_form.body.id_for_label }}">Edit your comment</label>
+                  {{ edit_comment_form.body }}
+                  {% for error in edit_comment_form.body.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+                  <span class="forum-comment-edit-actions">
+                    <a class="btn btn-outline" href="?post={{ post.pk }}#comment-{{ comment.pk }}" data-close-popup>Cancel</a>
+                    <button type="submit" class="btn btn-dark forum-save{% if not edit_comment_form.errors %} is-unchanged{% endif %}">Save</button>
+                  </span>
+                </form>
+              </span>
+            </li>
+          {% else %}
+          <li class="forum-comment{% if comment.pk == new_comment %} is-new{% endif %}{% if comment.author_id == user.pk and not admin %} is-mine{% endif %}" id="comment-{{ comment.pk }}">
             {% include "forum/partials/avatar.html" with person=comment small=True %}
             <span class="forum-comment-text">
-              <span class="forum-comment-who"><strong>{{ comment.author_name }}</strong> <span class="muted">· {{ comment.created_at|ago }}</span></span>
+              <span class="forum-comment-who"><strong>{{ comment.author_name }}</strong> <span class="muted">· {{ comment.created_at|ago }}{% if comment.edited_at %} · Edited{% endif %}</span></span>
               <span class="forum-comment-body">{{ comment.body|linebreaksbr }}</span>
             </span>
+            {% if comment.author_id == user.pk and not admin %}
+              {# #304: Edit / Delete on your own comment. #}
+              {% with pk=comment.pk|stringformat:"d" pid=post.pk|stringformat:"d" %}
+                {% with edit_href="?post="|add:pid|add:"&edit_comment="|add:pk|add:"#comment-"|add:pk delete_href="?post="|add:pid|add:"&delete_comment="|add:pk %}
+                  {% include "forum/partials/more_menu.html" with kind="comment" label="Comment options" more_icon="img/forum/more-comment.svg" can_edit=can_post edit_label="Edit" delete_label="Delete" %}
+                {% endwith %}
+              {% endwith %}
+            {% endif %}
             {% if admin %}
               {# #102: Figma "Monitor Forum Comments" #}
               <a class="forum-comment-remove" href="?post={{ post.pk }}&amp;remove_comment={{ comment.pk }}" title="Remove comment">{% include "forum/partials/trash_icon.html" %}<span class="visually-hidden">Remove comment by {{ comment.author_name }}</span></a>
             {% endif %}
           </li>
+          {% endif %}
         {% endfor %}
       </ol>
     {% elif admin %}

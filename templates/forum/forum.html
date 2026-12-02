@@ -7,7 +7,7 @@
 
 {% block content %}
   {# Kat's 11/12 Figma "Browse Forum Posts": recent posts on the left, the selected post on the right. #}
-  <link rel="stylesheet" href="{% static 'css/forum.css' %}?v=20">
+  <link rel="stylesheet" href="{% static 'css/forum.css' %}?v=21">
 
   {% if admin %}
     {# Kat's Figma "Monitor Forum Activity": admins open the forum from Explore (#102). #}
@@ -64,6 +64,22 @@
     </div>
   {% endif %}
 
+  {% if edit_done %}
+    {# #304: Kat's Figma "Edit Post Confirmation" and "Edit Comment Confirmation". #}
+    <div class="forum-posted" role="status">
+      <span class="forum-status-icon" aria-hidden="true"><img src="{% static 'img/forum/check-green.svg' %}" width="16" height="16" alt=""></span>
+      <span>{{ edit_done }}</span>
+    </div>
+  {% endif %}
+
+  {% if delete_done %}
+    {# #304: Kat's Figma "Delete Post Confirmation" and "Delete Comment Confirmation". #}
+    <div class="forum-posted is-deleted" role="status">
+      <span class="forum-status-icon" aria-hidden="true"><img src="{% static 'img/forum/check-red.svg' %}" width="16" height="16" alt=""></span>
+      <span>{{ delete_done }}</span>
+    </div>
+  {% endif %}
+
   {% if page.object_list or pinned %}
     <div class="forum-layout">
       <section class="card forum-list-card" aria-label="Posts">
@@ -107,6 +123,56 @@
 
   {% if confirm_post or confirm_comment %}
     {% include "forum/partials/remove_popup.html" %}
+  {% endif %}
+
+  {% if edit_post_form %}
+    {% include "forum/partials/edit_post_popup.html" with form=edit_post_form %}
+  {% endif %}
+
+  {% if delete_post or delete_comment %}
+    {% include "forum/partials/delete_popup.html" %}
+  {% endif %}
+
+  {% if owns_post or edit_post_form or edit_comment_form or delete_post or delete_comment or comments %}
+    <script>
+      // #304: the "…" menus close when you click elsewhere or press Escape,
+      // only one is open at a time, and Save turns dark once you change
+      // something (Kat's Figma "Edit Post" and "Edit Comment").
+      (function () {
+        var menus = document.querySelectorAll("[data-forum-more]");
+        function closeMenus(except) {
+          menus.forEach(function (menu) { if (menu !== except) menu.open = false; });
+        }
+        menus.forEach(function (menu) {
+          menu.addEventListener("toggle", function () { if (menu.open) closeMenus(menu); });
+        });
+        document.addEventListener("click", function (event) {
+          if (!event.target.closest("[data-forum-more]")) closeMenus();
+        });
+
+        document.querySelectorAll("[data-edit-form]").forEach(function (form) {
+          var save = form.querySelector(".forum-save");
+          var start = new URLSearchParams(new FormData(form)).toString();
+          function check() {
+            save.classList.toggle("is-unchanged", new URLSearchParams(new FormData(form)).toString() === start);
+          }
+          form.addEventListener("input", check);
+          form.addEventListener("change", check);
+          var first = form.querySelector("input[type=text], textarea");
+          if (first && !form.querySelector(".field-error")) {
+            first.focus();
+            first.setSelectionRange(first.value.length, first.value.length);
+          }
+        });
+
+        var cancel = document.querySelector("[data-close-popup]");
+        document.addEventListener("keydown", function (event) {
+          if (event.key !== "Escape") return;
+          if (document.querySelector("[data-forum-more][open]")) return closeMenus();
+          if (cancel) window.location.href = cancel.href;
+        });
+      })();
+    </script>
   {% endif %}
 
   {% if guidelines is not None %}

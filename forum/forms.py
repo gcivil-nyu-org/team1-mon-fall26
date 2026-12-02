@@ -50,8 +50,10 @@ class PostForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # No topic is picked until the person picks one (the model's default
-        # is only for posts written before topics existed).
-        self.initial.pop("topic", None)
+        # is only for posts written before topics existed). Editing a post
+        # (#304) keeps its topic picked.
+        if self.instance.pk is None:
+            self.initial.pop("topic", None)
 
     def clean_title(self):
         return self.cleaned_data["title"].strip()
