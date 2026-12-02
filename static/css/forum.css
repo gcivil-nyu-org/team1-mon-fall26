@@ -265,6 +265,104 @@ main.page-forum.is-admin { max-width: 1240px; }
 .forum-confirm-actions .btn-danger { background: #b42318; box-shadow: 0 4px 0 #7a1a12; color: #fff; }
 .forum-confirm-actions .btn:focus:not(:focus-visible) { outline: none; }
 
+/* ---------- Edit or delete your own post or comment (#304) ---------- */
+
+/* Kat's Figma "Forum Post Menu" and "Forum Comment Menu": a "…" button that
+   opens a 216px menu with Edit and Delete. */
+.forum-more { position: relative; flex: none; }
+.forum-more > summary { list-style: none; cursor: pointer; }
+.forum-more > summary::-webkit-details-marker { display: none; }
+.forum-more-button { display: grid; place-items: center; }
+.forum-more-button img { display: block; }
+.forum-more-post { margin-left: 4px; }
+.forum-more-post .forum-more-button { width: 40px; height: 40px; border-radius: 20px; background: #fff; box-shadow: 0 0 0 2px #ead3c9; }
+.forum-more-post[open] .forum-more-button,
+.forum-more-post .forum-more-button:hover { box-shadow: 0 0 0 2px var(--ink); }
+.forum-more-comment { align-self: center; margin: 0 8px 0 auto; }
+.forum-more-comment .forum-more-button { width: 36px; height: 42px; border-radius: 19.4px; }
+.forum-more-comment .forum-more-button:hover,
+.forum-more-comment[open] .forum-more-button { background: rgba(255, 255, 255, 0.7); }
+.forum-more-button:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.forum-more-menu {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  width: 216px;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #f0ddd5, 0 6px 0 #f0ddd5;
+}
+.forum-more-comment .forum-more-menu { top: 38px; }
+.forum-more-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 24.8px; text-decoration: none; white-space: nowrap; }
+.forum-more-item img { flex: none; }
+.forum-more-item:hover,
+.forum-more-item:focus-visible { background: #faf5f2; outline: none; }
+.forum-more-item.is-danger { color: #b42318; }
+.forum-more-item.is-danger:hover,
+.forum-more-item.is-danger:focus-visible { background: #fff0ee; }
+
+/* Your own comment is yellow, as in the Figma "Forum Comment". */
+.forum-comment.is-mine { background: #fff3d6; border-radius: 18px; }
+.forum-comment.is-mine .forum-comment-text { flex: 1; }
+
+/* Figma "Edit Comment": the comment turns into a box with Cancel and Save. */
+.forum-comment.is-editing { align-items: flex-start; }
+.forum-comment-edit { display: grid; gap: 8px; padding-top: 6px; }
+.forum-comment-edit input[type="text"] {
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 2px solid #ead3c9;
+  border-radius: 16px;
+  background: #fffcfa;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 24.8px;
+}
+.forum-comment-edit input[type="text"]:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(244, 162, 122, 0.25); }
+.forum-comment-edit .field-error { margin: 0; }
+.forum-comment-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.forum-comment-edit-actions .btn { min-height: 40px; padding: 0 18px; border: 0; font-size: 16px; font-weight: 700; line-height: 24.8px; }
+.forum-comment-edit-actions .btn-outline,
+.forum-edit-popup .forum-popup-actions .btn-outline { background: #fff; box-shadow: 0 0 0 2px #ead3c9, 0 4px 0 #ead3c9; color: var(--ink); }
+/* Save stays grey until something changes. */
+.forum-save.is-unchanged { background: #efe9e6; color: #8a6f64; box-shadow: none; }
+
+/* Figma "Edit Post": the New post popup's fields, 560px wide, 16px apart. */
+.forum-edit-popup { display: grid; gap: 16px; width: min(100%, 560px); box-sizing: border-box; box-shadow: 0 0 0 1.5px #f0ddd5, 0 6px 0 #f0ddd5; }
+.forum-edit-popup h2 { margin: 0; line-height: 43.4px; letter-spacing: -0.14px; }
+.forum-edit-popup .field,
+.forum-edit-popup .field:has(textarea) { margin: 0; }
+.forum-edit-popup .field label,
+.forum-edit-popup .field legend { font-weight: 700; line-height: 24.8px; }
+.forum-edit-popup fieldset.field legend { margin-bottom: 0; }
+.forum-edit-popup .forum-topic-picker { padding-top: 10px; }
+.forum-edit-popup input[type="text"],
+.forum-edit-popup textarea { width: 100%; box-sizing: border-box; padding: 12px 16px; border: 2px solid #ead3c9; border-radius: 16px; background: #fffcfa; line-height: 24.8px; }
+.forum-edit-popup textarea { min-height: 130px; }
+.forum-edit-popup .forum-popup-alert { margin: 0; }
+.forum-edit-popup .forum-popup-actions { margin-top: 0; }
+.forum-edit-popup .forum-popup-actions .btn { min-height: 50px; border: 0; font-weight: 700; }
+
+/* Figma "Delete Post" and "Delete Comment": 460px, a red "!" on top. */
+.forum-delete { display: grid; justify-items: center; gap: 12px; align-self: start; width: min(100%, 460px); margin-top: clamp(0px, calc((100vh - 304px) / 2 - 16px), 118px); box-sizing: border-box; padding: 30px; border-radius: 28px; background: #fff; box-shadow: 0 0 0 1.5px #f0ddd5, 0 6px 0 #f0ddd5; text-align: center; }
+.forum-delete-icon { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: #ffe4e0; color: #b42318; font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 46.5px; }
+.forum-delete h2 { margin: 0; font-size: 28px; line-height: 43.4px; letter-spacing: -0.14px; }
+.forum-delete p { max-width: 400px; margin: 0; color: #6a5a54; font-size: 16px; line-height: 24.8px; }
+.forum-delete .forum-confirm-actions { width: 100%; padding-top: 4px; }
+.forum-delete .forum-confirm-actions .btn-danger { box-shadow: 0 4px 0 #7e180f; }
+
+/* Banners after editing (green) or deleting (red), with a white check circle. */
+.forum-status-icon { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 13px; background: #fff; }
+.forum-posted.is-deleted { background: #ffe4e0; color: #8c1d13; }
+
 /* ---------- Restricted from the forum (#103, Figma "Restricted User") ---------- */
 
 .forum-heading .forum-new.is-disabled { background: #ece4e0; color: #8c7d77; box-shadow: none; cursor: not-allowed; }

@@ -42,7 +42,7 @@ class CommentTests(ForumTestData):
         page = self.client.get(landing)
         self.assertContains(page, "1 comment<")
         self.assertContains(
-            page, f'class="forum-comment is-new" id="comment-{comment.pk}"'
+            page, f'class="forum-comment is-new is-mine" id="comment-{comment.pk}"'
         )
         self.assertContains(page, "Try Hillside Dog Park!")
         self.assertContains(page, 'Kat W.</strong> <span class="muted">· Just now')
@@ -50,7 +50,9 @@ class CommentTests(ForumTestData):
 
         # Opened again later, it isn't highlighted.
         later = self.client.get(detail_url(self.newer))
-        self.assertContains(later, f'class="forum-comment" id="comment-{comment.pk}"')
+        self.assertContains(
+            later, f'class="forum-comment is-mine" id="comment-{comment.pk}"'
+        )
 
     def test_others_see_it_with_who_wrote_it(self):
         self.comment(self.newer)
