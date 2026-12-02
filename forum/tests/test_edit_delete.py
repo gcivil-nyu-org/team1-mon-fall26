@@ -220,6 +220,22 @@ class EditCommentTests(EditDeleteTestData):
         self.theirs.refresh_from_db()
         self.assertEqual(self.theirs.body, "Thanks!")
 
+    def test_saving_without_changes_isnt_an_edit(self):
+        self.client.post(
+            edit_comment_url(self.mine), {"edit-body": "Try Hillside Dog Park!"}
+        )
+        self.mine.refresh_from_db()
+        self.assertIsNone(self.mine.edited_at)
+
+    def test_restricted_users_cant_edit(self):
+        restrict_forum(self.owner)
+        response = self.client.post(
+            edit_comment_url(self.mine), {"edit-body": "Changed"}
+        )
+        self.assertRedirects(response, detail_url(self.older))
+        self.mine.refresh_from_db()
+        self.assertEqual(self.mine.body, "Try Hillside Dog Park!")
+
 
 class DeleteCommentTests(EditDeleteTestData):
     def test_confirm_popup(self):
