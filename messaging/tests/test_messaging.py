@@ -600,8 +600,11 @@ class DeletedAccountTests(MessagingTestData):
         delete_account(self.sitter)
         self.client.force_login(self.owner)
         response = self.client.get(reverse("caregiver", args=[self.caregiver.pk]))
-        self.assertNotContains(response, self.message_caregiver_url(self.caregiver))
-        self.assertNotContains(response, "Message Chloe")
+        # The whole profile is gone now, not only the button.
+        self.assertNotContains(
+            response, self.message_caregiver_url(self.caregiver), status_code=404
+        )
+        self.assertNotContains(response, "Message Chloe", status_code=404)
 
     def test_owner_cannot_send_to_a_deleted_caregiver(self):
         conversation = self.general()
