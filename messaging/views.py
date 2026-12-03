@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.roles import is_caregiver
 from bookings.models import Booking
 from caregivers.models import CaregiverProfile
 from caregivers.visibility import without_hidden
@@ -123,9 +124,10 @@ def message_caregiver(request, caregiver_pk):
         without_hidden(CaregiverProfile.objects.filter(user__isnull=False)),
         pk=caregiver_pk,
     )
-    if caregiver.user_id == request.user.pk or getattr(
-        request.user, "caregiver_profile", None
-    ):
+    if request.user.is_staff:
+        messages.info(request, "Admin accounts can’t message caregivers.")
+        return redirect("caregiver", pk=caregiver.pk)
+    if caregiver.user_id == request.user.pk or is_caregiver(request.user):
         messages.info(
             request,
             "Caregiver accounts reply to pet owners from Messages "
