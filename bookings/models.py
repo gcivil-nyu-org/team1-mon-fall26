@@ -69,6 +69,32 @@ class Booking(models.Model):
         """Every booking that includes this pet, as the first pet or another one."""
         return cls.objects.filter(Q(pet=pet) | Q(pets=pet)).distinct()
 
+    @classmethod
+    def accepted_care_clash(cls, pets, start, end, exclude=None):
+        """An accepted booking that already has one of these pets in care
+        between start and end, with any caregiver, or None. A pet can't be
+        in two places at once."""
+        clashes = (
+            cls.objects.filter(
+                Q(pet__in=pets) | Q(pets__in=pets),
+                status=cls.Status.ACCEPTED,
+                start_time__lt=end,
+                end_time__gt=start,
+            )
+            .select_related("caregiver")
+            .distinct()
+            .order_by("start_time")
+        )
+        if exclude is not None:
+            clashes = clashes.exclude(pk=exclude.pk)
+        return clashes.first()
+
+    def clash_message(self, pets):
+        """Why care for these pets can't also happen during this booking."""
+        names = [p.name for p in self.all_pets if p in pets] or [self.pet.name]
+        who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} & {names[-1]}"
+        return f"{who} already has care booked then with {self.caregiver.name}."
+
     @property
     def all_pets(self):
         """The pets in this booking, the first pet picked first, then by name."""
