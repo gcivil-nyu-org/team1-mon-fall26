@@ -54,6 +54,9 @@ class BrowseTests(ExploreTestData):
             )
         self.assertEqual(response.context["posts"], [])
         self.assertContains(response, "couldn&#x27;t find that place")
+        # It asks for another place, not "No care opportunities yet".
+        self.assertContains(response, "Try another location")
+        self.assertNotContains(response, "No care opportunities yet")
 
     def test_post_saved_with_a_zip_code_is_found_nearby(self):
         CareOpportunity.objects.filter(pk=self.nearby.pk).update(location="11215")

@@ -385,6 +385,7 @@ def opportunity_browse(request):
             "distance": distance,
             "distance_choices": DISTANCE_CHOICES,
             "searched": searched,
+            "unknown_place": unknown_place,
             "origin_name": origin_name,
             "notice": notice,
             "neighborhood_options": [
