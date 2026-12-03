@@ -172,13 +172,15 @@ class PetForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["pet_type"].queryset = pet_type_choices()
 
-        # When editing, show the saved birth date as an age again.
+        # When editing, show the saved birth date as an age again. Saving
+        # also uses it to tell whether the age was changed (#308).
         pet = self.instance
-        if pet.pk and pet.date_of_birth and not self.is_bound:
+        if pet.pk and pet.date_of_birth:
             months = pet.age_months
-            # Under 2 years, keep months unless it's a whole year, so 18 months
-            # doesn't come back as 1 year (#308).
-            if months >= 24 or (months >= 12 and months % 12 == 0):
+            # The exact age: whole years in years, anything else in months, so
+            # 18 or 30 months doesn't come back as 1 or 2 years (#308). Pet
+            # cards still round to years. Past the months limit it's years.
+            if (months >= 12 and months % 12 == 0) or months > MAX_AGE["months"]:
                 self.initial.update(age=pet.age_years, age_unit="years")
             else:
                 self.initial.update(age=months, age_unit="months")
@@ -250,10 +252,19 @@ class PetForm(forms.ModelForm):
             self.add_error("medications", "Add the medication's name.")
         return cleaned
 
+    @property
+    def age_changed(self):
+        """False when editing a pet and the age was left as shown, so saving
+        keeps the birth date instead of working it out again (#308)."""
+        if not (self.instance.pk and self.instance.date_of_birth):
+            return True
+        return "age" in self.changed_data or "age_unit" in self.changed_data
+
     def save(self, commit=True):
-        age = self.cleaned_data["age"]
-        months = age * 12 if self.cleaned_data["age_unit"] == "years" else age
-        self.instance.date_of_birth = subtract_months(date.today(), months)
+        if self.age_changed:
+            age = self.cleaned_data["age"]
+            months = age * 12 if self.cleaned_data["age_unit"] == "years" else age
+            self.instance.date_of_birth = subtract_months(date.today(), months)
 
         # "Remove photo" only applies when no new photo was chosen.
         new_photo = self.add_prefix("photo") in self.files
