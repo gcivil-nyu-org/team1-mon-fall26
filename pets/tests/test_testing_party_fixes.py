@@ -71,12 +71,65 @@ class AgeRoundTripTests(PetFixData):
             (form.initial["age"], form.initial["age_unit"]), (18, "months")
         )
 
-    def test_whole_years_and_older_pets_show_years(self):
+    def test_whole_years_show_years(self):
         form = self.form_for(12)
         self.assertEqual((form.initial["age"], form.initial["age_unit"]), (1, "years"))
-        form = self.form_for(30)
+        form = self.form_for(24)
         self.assertEqual((form.initial["age"], form.initial["age_unit"]), (2, "years"))
+
+    def test_older_pets_keep_their_extra_months(self):
+        form = self.form_for(30)
+        self.assertEqual(
+            (form.initial["age"], form.initial["age_unit"]), (30, "months")
+        )
+
+    def test_past_the_months_limit_shows_years(self):
+        form = self.form_for(606)
+        self.assertEqual((form.initial["age"], form.initial["age_unit"]), (50, "years"))
+
+    def test_pet_card_still_rounds(self):
+        self.form_for(30)
+        self.assertEqual(self.pet.age_display, "2 years")
 
     def test_young_pets_show_months(self):
         form = self.form_for(5)
         self.assertEqual((form.initial["age"], form.initial["age_unit"]), (5, "months"))
+
+
+class SaveKeepsTheAgeTests(PetFixData):
+    """Saving without touching the age keeps the birth date (#308)."""
+
+    def setUp(self):
+        super().setUp()
+        today = timezone.localdate()
+        year, month = divmod(today.year * 12 + today.month - 1 - 30, 12)
+        self.born = today.replace(year=year, month=month + 1, day=1)
+        Pet.objects.filter(pk=self.pet.pk).update(date_of_birth=self.born)
+        self.pet.refresh_from_db()
+
+    def edit(self, **changes):
+        form = PetForm(instance=self.pet)
+        data = {
+            "name": self.pet.name,
+            "pet_type": self.dog.pk,
+            "age": form.initial["age"],
+            "age_unit": form.initial["age_unit"],
+            **changes,
+        }
+        response = self.client.post(reverse("pets:edit", args=[self.pet.pk]), data)
+        self.assertEqual(response.status_code, 302)
+        self.pet.refresh_from_db()
+
+    def test_changing_only_the_name_keeps_the_age(self):
+        self.edit(name="Milo")
+        self.assertEqual(self.pet.name, "Milo")
+        self.assertEqual(self.pet.date_of_birth, self.born)
+        self.assertEqual(self.pet.age_months, 30)
+
+    def test_changing_the_age_still_saves_it(self):
+        self.edit(age=4, age_unit="years")
+        self.assertEqual(self.pet.age_years, 4)
+
+    def test_changing_only_the_unit_counts_as_a_change(self):
+        self.edit(age=2, age_unit="months")
+        self.assertEqual(self.pet.age_months, 2)
