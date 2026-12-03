@@ -15,6 +15,14 @@ from .models import CareOpportunity, CareOpportunityInterest
 from django.urls import reverse
 
 
+def _without_hidden_owners(posts):
+    """Leave out care posts whose owner's account was deleted (#48) or
+    restricted (#92)."""
+    return posts.filter(owner__is_active=True).exclude(
+        owner__account_profile__restricted_at__isnull=False
+    )
+
+
 def _neighborhood_options():
     """NYC neighborhoods for the Location box's suggestions, as on Explore."""
     return [{"label": f"{n['name']}, {n['borough']}"} for n in neighborhoods()]
@@ -293,6 +301,7 @@ def opportunity_browse(request):
         .select_related("owner", "pet", "pet__pet_type", "service_type")
         .order_by("start_time", "pk")
     )
+    opportunities = _without_hidden_owners(opportunities)
     service = request.GET.get("service", "")
     pet_type = request.GET.get("pet_type", "")
     if service.isdecimal():
@@ -436,7 +445,7 @@ def opportunity_interest(request, pk):
         return redirect("opportunities:browse")
 
     opportunity = get_object_or_404(
-        CareOpportunity,
+        _without_hidden_owners(CareOpportunity.objects),
         pk=pk,
         status=CareOpportunity.Status.OPEN,
         pet__deleted_at__isnull=True,
@@ -489,10 +498,9 @@ def opportunity_message_owner(request, pk):
         messages.error(request, "A caregiver profile is required to message owners.")
         return redirect("opportunities:browse")
     opportunity = get_object_or_404(
-        CareOpportunity,
+        _without_hidden_owners(CareOpportunity.objects),
         pk=pk,
         status=CareOpportunity.Status.OPEN,
-        owner__is_active=True,
     )
     if opportunity.owner_id == request.user.pk:
         return redirect(f"{reverse('opportunities:browse')}?post={pk}")
