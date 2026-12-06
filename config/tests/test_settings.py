@@ -28,6 +28,8 @@ SCRIPT = (
     "    'ssl_redirect': getattr(s, 'SECURE_SSL_REDIRECT', False),\n"
     "    'hsts': getattr(s, 'SECURE_HSTS_SECONDS', 0),\n"
     "    'trusted': getattr(s, 'CSRF_TRUSTED_ORIGINS', []),\n"
+    "    'proxy_header': getattr(s, 'SECURE_PROXY_SSL_HEADER', None),\n"
+    "    'canonical': s.CANONICAL_HOST,\n"
     "    'hosts': s.ALLOWED_HOSTS, 'db': s.DATABASES['default'],\n"
     "    'mail': s.MAILERS['default'],\n"
     "    'warnings': [str(w.message) for w in caught]}, default=str))\n"
@@ -39,6 +41,8 @@ DEPLOY_VARS = (
     "DJANGO_SECRET_KEY_FILE",
     "DJANGO_HTTPS",
     "DJANGO_HSTS_SECONDS",
+    "DJANGO_PROXY_SSL_HEADER",
+    "DJANGO_CANONICAL_HOST",
     "TEST_ARGV",
     "DJANGO_ALLOWED_HOSTS",
     "RDS_HOSTNAME",
@@ -231,3 +235,27 @@ class TestSpeedTests(SimpleTestCase):
             check=True,
         )
         self.assertEqual(result.stdout.strip(), "default")
+
+
+class CloudFrontSettingsTests(SimpleTestCase):
+    """The live site behind CloudFront: its address is allowed and trusted for
+    forms, and CloudFront's header says the visitor used HTTPS."""
+
+    def test_cloudfront_settings(self):
+        s = load_settings(
+            DJANGO_HTTPS="True",
+            DJANGO_PROXY_SSL_HEADER="HTTP_CLOUDFRONT_FORWARDED_PROTO",
+            DJANGO_CANONICAL_HOST="d123abc.cloudfront.net",
+            DJANGO_SECRET_KEY="x",
+        )
+        self.assertEqual(s["canonical"], "d123abc.cloudfront.net")
+        self.assertIn("d123abc.cloudfront.net", s["hosts"])
+        self.assertIn("https://d123abc.cloudfront.net", s["trusted"])
+        self.assertEqual(
+            s["proxy_header"], ["HTTP_CLOUDFRONT_FORWARDED_PROTO", "https"]
+        )
+
+    def test_defaults(self):
+        s = load_settings(DJANGO_HTTPS="True", DJANGO_SECRET_KEY="x")
+        self.assertEqual(s["canonical"], "")
+        self.assertEqual(s["proxy_header"], ["HTTP_X_FORWARDED_PROTO", "https"])
