@@ -5,13 +5,30 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from caregivers.geocoding import distance_miles
-from caregivers.search import find_neighborhood, neighborhoods
+from caregivers.search import find_neighborhood, find_zip_code, neighborhoods
 from messaging.models import Conversation
 from reviews.models import Review, rating_summary
 
+from accounts.roles import owners_only
 from .forms import CareOpportunityForm
 from .models import CareOpportunity, CareOpportunityInterest
 from django.urls import reverse
+
+# Interest that owners see: still active, from a caregiver whose account
+# wasn't deleted (#48) or restricted (#92).
+SHOWN_INTEREST = Q(
+    interests__is_active=True,
+    interests__caregiver__user__is_active=True,
+    interests__caregiver__user__account_profile__restricted_at__isnull=True,
+)
+
+
+def _without_hidden_owners(posts):
+    """Leave out care posts whose owner's account was deleted (#48) or
+    restricted (#92)."""
+    return posts.filter(owner__is_active=True).exclude(
+        owner__account_profile__restricted_at__isnull=False
+    )
 
 
 def _neighborhood_options():
@@ -26,9 +43,7 @@ def _render_opportunity_list(
     opportunities = list(
         CareOpportunity.objects.filter(owner=request.user)
         .select_related("pet", "pet__pet_type", "service_type")
-        .annotate(
-            interest_count=Count("interests", filter=Q(interests__is_active=True))
-        )
+        .annotate(interest_count=Count("interests", filter=SHOWN_INTEREST))
         .order_by("-created_at")
     )
     open_posts = [
@@ -54,7 +69,10 @@ def _render_opportunity_list(
     # Show only active caregiver interest on the selected owner's care post.
     # The owner filter above ensures no other user's posts are exposed.
     interested_caregivers = (
-        CareOpportunityInterest.objects.filter(opportunity=selected, is_active=True)
+        CareOpportunityInterest.objects.filter(
+            opportunity=selected, is_active=True, caregiver__user__is_active=True
+        )
+        .exclude(caregiver__user__account_profile__restricted_at__isnull=False)
         .select_related("caregiver", "caregiver__user")
         .order_by("pk")
         if selected
@@ -89,6 +107,11 @@ def _render_opportunity_list(
 @login_required
 def opportunity_list(request):
     """Owner dashboard with optional inline edit state."""
+    elsewhere = owners_only(
+        request, "Use a pet owner account to post care opportunities."
+    )
+    if elsewhere is not None:
+        return elsewhere
     return _render_opportunity_list(request, editing=request.GET.get("edit") == "1")
 
 
@@ -108,12 +131,11 @@ def _owner_location(user):
 def opportunity_create(request):
     """Create a public care post without selecting a caregiver."""
 
-    if getattr(request.user, "caregiver_profile", None):
-        messages.info(
-            request,
-            "Use a pet owner account to post care opportunities.",
-        )
-        return redirect("bookings:caregiver_requests")
+    elsewhere = owners_only(
+        request, "Use a pet owner account to post care opportunities."
+    )
+    if elsewhere is not None:
+        return elsewhere
 
     if request.method == "POST":
         form = CareOpportunityForm(
@@ -227,7 +249,7 @@ def _place_and_distance(location, origin):
     """Short place name ("Gowanus") and miles from where the caregiver is
     searching (or their own area), if both are known."""
     place_name = (location or "").split(",")[0].strip()
-    place = find_neighborhood(location or "")
+    place = find_neighborhood(location or "") or find_zip_code(location or "")
     if place is None or origin is None:
         return place_name, None
     miles = distance_miles(
@@ -279,7 +301,8 @@ def opportunity_browse(request):
         return redirect("opportunities:list")
 
     opportunities = (
-        CareOpportunity.objects.filter(
+        CareOpportunity.objects.upcoming()
+        .filter(
             status=CareOpportunity.Status.OPEN,
             pet__deleted_at__isnull=True,
         )
@@ -287,6 +310,7 @@ def opportunity_browse(request):
         .select_related("owner", "pet", "pet__pet_type", "service_type")
         .order_by("start_time", "pk")
     )
+    opportunities = _without_hidden_owners(opportunities)
     service = request.GET.get("service", "")
     pet_type = request.GET.get("pet_type", "")
     if service.isdecimal():
@@ -297,6 +321,8 @@ def opportunity_browse(request):
     distance = _choice(params.get("distance"), DISTANCE_CHOICES, DEFAULT_DISTANCE)
     origin, notice = find_origin(params)
     searched = origin is not None
+    # A place we couldn't find lists nothing, not every post "near you" (#311).
+    unknown_place = origin is None and bool(notice)
     if origin is None and caregiver.latitude is not None:
         # No search yet: distances from the caregiver's own area.
         origin = {
@@ -307,9 +333,16 @@ def opportunity_browse(request):
 
     posts = []
     for post in opportunities:
+        if unknown_place:
+            break
         post.place_name, post.distance = _place_and_distance(post.location, origin)
-        # A search only shows posts within the distance picked.
-        if searched and (post.distance is None or post.distance > distance):
+        # Only posts within the distance in the search bar, which starts at the
+        # caregiver's own area before a search (#299). Posts whose place we
+        # can't map stay listed until a search.
+        if post.distance is None:
+            if searched:
+                continue
+        elif post.distance > distance:
             continue
         posts.append(post)
     selected_id = request.GET.get("post", "")
@@ -370,6 +403,7 @@ def opportunity_browse(request):
             "distance": distance,
             "distance_choices": DISTANCE_CHOICES,
             "searched": searched,
+            "unknown_place": unknown_place,
             "origin_name": origin_name,
             "notice": notice,
             "neighborhood_options": [
@@ -420,7 +454,7 @@ def opportunity_interest(request, pk):
         return redirect("opportunities:browse")
 
     opportunity = get_object_or_404(
-        CareOpportunity,
+        _without_hidden_owners(CareOpportunity.objects),
         pk=pk,
         status=CareOpportunity.Status.OPEN,
         pet__deleted_at__isnull=True,
@@ -428,6 +462,17 @@ def opportunity_interest(request, pk):
     if opportunity.owner_id == request.user.pk:
         messages.error(request, "You cannot express interest in your own care post.")
         return redirect("opportunities:browse")
+    if opportunity.has_started:
+        # Too late to help with care that has already started (#325, #346).
+        messages.error(request, "This care post's time has already passed.")
+        return redirect("opportunities:browse")
+    if not caregiver.accepting_new_bookings:
+        # The owner couldn't book them anyway (#340).
+        messages.error(
+            request,
+            "Turn on Accepting new bookings on your profile to show interest.",
+        )
+        return redirect(f"{reverse('opportunities:browse')}?post={pk}")
 
     interest, created = CareOpportunityInterest.objects.get_or_create(
         opportunity=opportunity,
@@ -462,10 +507,9 @@ def opportunity_message_owner(request, pk):
         messages.error(request, "A caregiver profile is required to message owners.")
         return redirect("opportunities:browse")
     opportunity = get_object_or_404(
-        CareOpportunity,
+        _without_hidden_owners(CareOpportunity.objects),
         pk=pk,
         status=CareOpportunity.Status.OPEN,
-        owner__is_active=True,
     )
     if opportunity.owner_id == request.user.pk:
         return redirect(f"{reverse('opportunities:browse')}?post={pk}")

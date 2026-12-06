@@ -6,6 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
 
+from accounts.models import AccountProfile
 from pets.models import PetType
 
 from ..forms import CaregiverProfileForm, CaregiverServicesForm
@@ -31,6 +32,8 @@ class CaregiverTestData(TestCase):
         cls.user = get_user_model().objects.create_user(
             username="caregiver_test", password="TestPassword123!"
         )
+        AccountProfile.objects.create(user=cls.user, role=AccountProfile.Role.CAREGIVER)
+        cls.viewer = get_user_model().objects.create_user("owner_viewer")
 
     def setUp(self):
         # Never call the real GeoSearch service from tests.
@@ -202,6 +205,17 @@ class CreateCaregiverProfileViewTests(CaregiverTestData):
 
 
 class CaregiverProfileDetailViewTests(CaregiverTestData):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.viewer)
+
+    def test_signed_out_visitors_are_sent_to_log_in(self):
+        caregiver = self.make_caregiver()
+        self.client.logout()
+        response = self.client.get(reverse("caregiver", args=[caregiver.pk]))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("login"), response["Location"])
+
     def test_public_profile_shows_profile_information(self):
         caregiver = self.make_caregiver(
             bio="Lifelong dog person.", years_of_experience=4
@@ -262,6 +276,15 @@ class EditCaregiverProfileViewTests(CaregiverTestData):
         form = response.context["form"]
         self.assertEqual(form.instance, caregiver)
         self.assertIn(self.walking.pk, list(form.initial["selected_services"]))
+
+    def test_edit_page_is_titled_edit(self):
+        # #305: the tab said "Create Caregiver Profile" on the edit page.
+        caregiver = self.make_caregiver(user=self.user)
+        response = self.client.get(
+            reverse("edit_caregiver_profile", args=[caregiver.pk])
+        )
+        self.assertContains(response, "<title>Edit Caregiver Profile | PawPal</title>")
+        self.assertNotContains(response, "Create Caregiver Profile")
 
     def test_unpicked_services_are_switched_off_and_repicked_ones_back_on(self):
         caregiver = self.make_caregiver(user=self.user)

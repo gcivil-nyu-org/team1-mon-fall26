@@ -6,7 +6,7 @@
 {% block main_class %}page page-my-requests co-wide{% endblock %}
 
 {% block content %}
-<link href="{% static 'css/opportunities.css' %}?v=4" rel="stylesheet">
+<link href="{% static 'css/opportunities.css' %}?v=7" rel="stylesheet">
 
 <div class="co-page co-narrow">
   <a class="co-back" href="{% url 'opportunities:list' %}">{% include "partials/chevron_left_icon.html" %} My requests</a>
@@ -22,7 +22,7 @@
       <span class="co-avatar theme-{{ opportunity.pet.theme }}">{{ opportunity.pet.name|slice:":1" }}</span>
       <span class="co-item-copy">
         <strong>{{ opportunity.pet.name }} · {{ opportunity.service_type.name }}</strong>
-        <small>{{ opportunity.start_time|date:"D, M j · g:i A" }} · {{ opportunity.location }}</small>
+        <small>{{ opportunity.time_range }} · {{ opportunity.location }}</small>
       </span>
       <span class="co-badge {{ opportunity.status }}">{{ opportunity.get_status_display }}</span>
     </div>

@@ -9,6 +9,11 @@ urlpatterns = [
     path("new/", views.post_create, name="create"),
     path("<int:pk>/", views.post_detail, name="detail"),
     path("<int:pk>/comments/", views.add_comment, name="comment"),
+    # #304: authors edit or delete their own posts and comments.
+    path("<int:pk>/edit/", views.edit_post, name="edit_post"),
+    path("<int:pk>/delete/", views.delete_post, name="delete_post"),
+    path("comments/<int:pk>/edit/", views.edit_comment, name="edit_comment"),
+    path("comments/<int:pk>/delete/", views.delete_comment, name="delete_comment"),
     # #102: admins remove spam or abusive posts and comments.
     path("<int:pk>/remove/", views.remove_post, name="remove_post"),
     path("comments/<int:pk>/remove/", views.remove_comment, name="remove_comment"),

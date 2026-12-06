@@ -303,6 +303,20 @@ class MessageBeforeServiceTests(MessagingTestData):
         self.assertContains(response, "Pet owner")
         self.assertNotContains(response, ">Request care</a>")
 
+    def test_caregiver_who_started_the_chat_is_the_one_asking(self):
+        # #337: a caregiver can open a chat from an owner's care post.
+        conversation = self.general()
+        self.client.force_login(self.sitter)
+        response = self.client.get(conversation_url(conversation))
+        self.assertContains(response, "You’re asking Kat about their care post.")
+        self.assertNotContains(response, "Kat is asking questions")
+        # Still true once the caregiver writes and the owner answers.
+        self.say(conversation, self.sitter, "Is your cat okay with dogs?")
+        self.say(conversation, self.owner, "Yes, she is.")
+        response = self.client.get(conversation_url(conversation))
+        self.assertContains(response, "You’re asking Kat about their care post.")
+        self.assertNotContains(response, "Kat is asking questions")
+
     def test_profile_page_has_a_message_button(self):
         self.client.force_login(self.owner)
         response = self.client.get(reverse("caregiver", args=[self.caregiver.pk]))
@@ -586,8 +600,11 @@ class DeletedAccountTests(MessagingTestData):
         delete_account(self.sitter)
         self.client.force_login(self.owner)
         response = self.client.get(reverse("caregiver", args=[self.caregiver.pk]))
-        self.assertNotContains(response, self.message_caregiver_url(self.caregiver))
-        self.assertNotContains(response, "Message Chloe")
+        # The whole profile is gone now, not only the button.
+        self.assertNotContains(
+            response, self.message_caregiver_url(self.caregiver), status_code=404
+        )
+        self.assertNotContains(response, "Message Chloe", status_code=404)
 
     def test_owner_cannot_send_to_a_deleted_caregiver(self):
         conversation = self.general()

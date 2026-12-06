@@ -3,10 +3,14 @@ them by service (#34) and availability (#35)."""
 
 import json
 import re
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
 from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.utils import timezone
+
+from bookings.models import Booking
 
 from .geocoding import distance_miles
 from .models import (
@@ -95,10 +99,18 @@ def _name_parts(name):
     return [part.strip() for part in _simplify(name).split("-")]
 
 
+# MODZCTA's code for areas without a ZIP code, not a real one (#319).
+NOT_A_ZIP_CODE = "99999"
+
+
 def find_zip_code(text):
     """The place for an NYC ZIP code like "11215", or None."""
     code = text.strip()
-    place = zip_codes().get(code) if code.isdigit() and len(code) == 5 else None
+    place = (
+        zip_codes().get(code)
+        if code.isdigit() and len(code) == 5 and code != NOT_A_ZIP_CODE
+        else None
+    )
     if place is None:
         return None
     return {
@@ -261,4 +273,14 @@ def available_during(caregivers, date, start_time, end_time):
         end_time__gte=end_time,
     )
 
-    return caregivers.filter(Exists(matching_slots))
+    # Time already taken by accepted care isn't free, as on the profile's
+    # calendar (#335, #345).
+    window_start = timezone.make_aware(datetime.combine(date, start_time))
+    window_end = timezone.make_aware(datetime.combine(date, end_time))
+    booked = Booking.objects.filter(
+        caregiver=OuterRef("pk"),
+        status__in=[Booking.Status.ACCEPTED, Booking.Status.COMPLETED],
+        start_time__lt=window_end,
+        end_time__gt=window_start,
+    )
+    return caregivers.filter(Exists(matching_slots)).exclude(Exists(booked))

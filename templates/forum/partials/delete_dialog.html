@@ -1,0 +1,12 @@
+<div class="modal-backdrop">
+  <form method="post" action="{{ action }}" class="forum-delete" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-text">
+    {% csrf_token %}
+    <span class="forum-delete-icon" aria-hidden="true">!</span>
+    <h2 id="delete-title">Delete your {{ kind }}?</h2>
+    <p id="delete-text">This can’t be undone. Your {{ kind }} will be removed for everyone.</p>
+    <div class="forum-confirm-actions">
+      <a class="btn btn-outline" href="?post={{ selected.pk }}{% if anchor %}#comment-{{ anchor }}{% endif %}" data-close-popup>Cancel</a>
+      <button type="submit" class="btn btn-danger">Delete</button>
+    </div>
+  </form>
+</div>

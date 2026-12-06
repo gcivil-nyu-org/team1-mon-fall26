@@ -1,0 +1,38 @@
+{# #304: Kat's Figma "Edit Post": the author changes their post in a popup. Save stays grey until something changes. #}
+<div class="modal-backdrop forum-popup-backdrop">
+  <form method="post" action="{% url 'forum:edit_post' form.instance.pk %}" class="forum-popup forum-edit-popup" role="dialog" aria-modal="true" aria-labelledby="edit-post-title" novalidate data-edit-form>
+    {% csrf_token %}
+    <h2 id="edit-post-title">Edit post</h2>
+
+    {% if form.errors %}
+      <div class="forum-popup-alert" role="alert"><strong>Almost there.</strong> Fill in the required fields.</div>
+    {% endif %}
+
+    <div class="field{% if form.title.errors %} has-error{% endif %}">
+      <label for="{{ form.title.id_for_label }}">{{ form.title.label }} <span class="required">*</span></label>
+      {{ form.title }}
+      {% for error in form.title.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <fieldset class="field{% if form.topic.errors %} has-error{% endif %}">
+      <legend>{{ form.topic.label }} <span class="required">*</span></legend>
+      <div class="forum-topic-picker">
+        {% for radio in form.topic %}
+          <label class="forum-topic-option">{{ radio.tag }}<span>{{ radio.choice_label }}</span></label>
+        {% endfor %}
+      </div>
+      {% for error in form.topic.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </fieldset>
+
+    <div class="field{% if form.body.errors %} has-error{% endif %}">
+      <label for="{{ form.body.id_for_label }}">{{ form.body.label }} <span class="required">*</span></label>
+      {{ form.body }}
+      {% for error in form.body.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="forum-popup-actions">
+      <a class="btn btn-outline" href="?post={{ form.instance.pk }}" data-close-popup>Cancel</a>
+      <button type="submit" class="btn btn-dark forum-save{% if not form.errors %} is-unchanged{% endif %}">Save</button>
+    </div>
+  </form>
+</div>

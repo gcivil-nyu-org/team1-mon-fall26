@@ -51,6 +51,8 @@ class Post(models.Model):
         blank=True,
         related_name="+",
     )
+    # #304: the author changed it, so it shows "· Edited" (Kat's Figma).
+    edited_at = models.DateTimeField(null=True, blank=True)
 
     objects = ForumQuerySet.as_manager()
 
@@ -78,6 +80,8 @@ class Comment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     # #102: removed by an admin, like a removed post.
     removed_at = models.DateTimeField(null=True, blank=True)
+    # #304: the author changed it, so it shows "· Edited".
+    edited_at = models.DateTimeField(null=True, blank=True)
 
     objects = ForumQuerySet.as_manager()
 

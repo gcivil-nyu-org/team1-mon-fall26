@@ -11,8 +11,8 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import secrets
 import sys
-import warnings
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -26,15 +26,44 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # variables; without them the local development defaults below are used.
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DJANGO_DEBUG", "True") == "True"
+# Off unless DJANGO_DEBUG says otherwise, except for `manage.py runserver`
+# (local development), so a server missing the setting never shows debug
+# pages (#316).
+RUNSERVER = len(sys.argv) > 1 and sys.argv[1] == "runserver"
+DEBUG = os.environ.get("DJANGO_DEBUG", "True" if RUNSERVER else "False") == "True"
+
+
+def _secret_key_file():
+    """Where this machine keeps its own secret key: DJANGO_SECRET_KEY_FILE,
+    else next to the database on Elastic Beanstalk (/var/app/data, kept
+    between deploys), else .secret_key in the project (git ignores it)."""
+    if os.environ.get("DJANGO_SECRET_KEY_FILE"):
+        return Path(os.environ["DJANGO_SECRET_KEY_FILE"])
+    if Path("/var/app/data").is_dir():
+        return Path("/var/app/data/secret_key")
+    return BASE_DIR / ".secret_key"
+
+
+def _machine_secret_key(path):
+    """The key saved in `path`, made (randomly, readable only by its owner)
+    the first time. Several processes starting at once all end up with the
+    same key."""
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return path.read_text().strip()
+    key = secrets.token_urlsafe(50)
+    with os.fdopen(fd, "w") as f:
+        f.write(key)
+    return key
+
 
 # SECURITY WARNING: keep the secret key used in production secret!
-DEV_SECRET_KEY = "django-insecure-t3w6^9tp-(094ut^o9crn+r*8hd@s@ixe7162alh78n(ar-&ho"
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or DEV_SECRET_KEY
-if not DEBUG and SECRET_KEY == DEV_SECRET_KEY:
-    warnings.warn(
-        "DJANGO_SECRET_KEY is not set; using the development key in production."
-    )
+# DJANGO_SECRET_KEY, or a random key kept on this machine. No key is in the
+# repository, so nobody can sign email links for the live site (#316).
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or _machine_secret_key(
+    _secret_key_file()
+)
 
 ALLOWED_HOSTS = [
     "127.0.0.1",
@@ -47,6 +76,39 @@ ALLOWED_HOSTS += [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+
+# HTTPS (#315). Turned on with DJANGO_HTTPS=True once the site has a
+# certificate: then cookies are only sent over HTTPS, http:// redirects to
+# https://, and browsers are told to keep using HTTPS (HSTS). Off by default
+# because the site is still served over plain HTTP, where secure cookies
+# would make logging in impossible.
+HTTPS = os.environ.get("DJANGO_HTTPS", "False") == "True"
+if HTTPS:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    # The request header that says the visitor used HTTPS. The live site is
+    # behind CloudFront, which sends CloudFront-Forwarded-Proto
+    # (DJANGO_PROXY_SSL_HEADER=HTTP_CLOUDFRONT_FORWARDED_PROTO); nginx
+    # terminating HTTPS itself would send X-Forwarded-Proto.
+    SECURE_PROXY_SSL_HEADER = (
+        os.environ.get("DJANGO_PROXY_SSL_HEADER", "HTTP_X_FORWARDED_PROTO"),
+        "https",
+    )
+    # Start short; raise once HTTPS has been working for a while.
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "3600"))
+    CSRF_TRUSTED_ORIGINS = [
+        f"https://{host}" for host in ALLOWED_HOSTS if host not in ("127.0.0.1",)
+    ]
+
+# The address people should use, e.g. the CloudFront domain. Requests that
+# reach the site under another name (the plain-HTTP Elastic Beanstalk
+# address) are sent there (config/middleware.py). Empty: no redirect.
+CANONICAL_HOST = os.environ.get("DJANGO_CANONICAL_HOST", "").strip()
+if CANONICAL_HOST and CANONICAL_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(CANONICAL_HOST)
+    if HTTPS:
+        CSRF_TRUSTED_ORIGINS.append(f"https://{CANONICAL_HOST}")
 
 
 # Application definition
@@ -73,6 +135,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Before anything else: other addresses go to CANONICAL_HOST.
+    "config.middleware.CanonicalHostMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -131,6 +195,22 @@ else:
             "NAME": os.environ.get("SQLITE_DB_PATH", str(BASE_DIR / "db.sqlite3")),
         }
     }
+
+# The cache lives in the database, so every gunicorn worker (and a restart)
+# sees the same counts, e.g. failed logins (#314). The accounts 0008
+# migration creates its table, so `migrate` is all a new setup needs.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "pawpal_cache",
+    }
+}
+
+# How many proxies sit in front of Django. On Elastic Beanstalk nginx passes
+# requests on from 127.0.0.1 and adds the visitor's address at the end of
+# X-Forwarded-For, so that's where it's read from. Set to 2 behind a load
+# balancer as well; 0 when Django is reached directly.
+TRUSTED_PROXIES = int(os.environ.get("TRUSTED_PROXIES", "1"))
 
 
 # Password validation
@@ -193,6 +273,13 @@ LOGOUT_REDIRECT_URL = "home"
 # https://carto.com/basemaps/apikey). Without one the map falls back to a
 # light gray Esri map. The key is sent to browsers in tile URLs, as CARTO intends.
 CARTO_BASEMAPS_KEY = os.environ.get("CARTO_BASEMAPS_KEY", "")
+
+# Google Places API (New) key for dog-friendly cafés and restaurants on Explore
+# (places/google_places.py). Kept on the server, never sent to browsers.
+# Without one, Explore only shows the places already in the database.
+GOOGLE_PLACES_API_KEY = os.environ.get("GOOGLE_PLACES_API_KEY", "")
+# Most Google searches a day, so the free 1,000 a month last (about 900).
+GOOGLE_PLACES_DAILY_LIMIT = int(os.environ.get("GOOGLE_PLACES_DAILY_LIMIT", "30"))
 
 
 # Email

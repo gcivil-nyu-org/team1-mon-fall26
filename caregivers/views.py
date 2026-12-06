@@ -6,12 +6,13 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from accounts.roles import is_caregiver
 from bookings.models import Booking
 
 from .forms import (
@@ -21,7 +22,12 @@ from .forms import (
     CaregiverServicesForm,
 )
 from .geocoding import GeocodingUnavailable, autocomplete, geocode
-from .models import CaregiverAvailability, CaregiverProfile, CaregiverService
+from .models import (
+    CaregiverAvailability,
+    CaregiverProfile,
+    CaregiverService,
+    past_time_error,
+)
 from .search import (
     available_during,
     DEFAULT_DISTANCE,
@@ -41,6 +47,7 @@ from .search import (
     searchable_caregivers,
     sort_caregivers,
 )
+from .visibility import hidden
 
 
 def _neighborhood_label(neighborhood, borough):
@@ -99,12 +106,27 @@ def save_selected_services(caregiver, selected):
     ).update(is_active=False)
 
 
+def use_profile_name(user, form):
+    """The account takes the name on the caregiver profile, so avatar
+    initials in the menu, forum and messages match it (#321)."""
+    first = form.cleaned_data["first_name"].strip()
+    last = form.cleaned_data["last_name"].strip()
+    if (user.first_name, user.last_name) != (first, last):
+        user.first_name, user.last_name = first, last
+        user.save(update_fields=["first_name", "last_name"])
+
+
 @login_required
 def create_caregiver_profile(request):
     # Each account has at most one caregiver profile.
     existing = getattr(request.user, "caregiver_profile", None)
     if existing:
         return redirect("caregiver", pk=existing.pk)
+    # Only caregiver accounts get one: a pet owner with a caregiver profile
+    # would be treated as a caregiver everywhere and couldn't request care.
+    if not is_caregiver(request.user):
+        messages.info(request, "Caregiver profiles are for caregiver accounts.")
+        return redirect("home")
 
     if request.method == "POST":
         form = CaregiverProfileForm(request.POST, request.FILES)
@@ -114,6 +136,7 @@ def create_caregiver_profile(request):
             caregiver.user = request.user
             caregiver.save()
             form.save_m2m()
+            use_profile_name(request.user, form)
             if form.geocoding_unavailable:
                 messages.warning(
                     request,
@@ -147,6 +170,7 @@ def edit_caregiver_profile(request, pk):
 
         if form.is_valid():
             caregiver = form.save()
+            use_profile_name(request.user, form)
             if form.geocoding_unavailable:
                 messages.warning(
                     request,
@@ -170,7 +194,7 @@ def edit_caregiver_profile(request, pk):
 
     return render(
         request,
-        "caregivers/create_profile.html",
+        "caregivers/edit_profile.html",
         {
             "form": form,
             "caregiver": caregiver,
@@ -209,8 +233,12 @@ def set_accepting_requests(request, pk):
     return redirect("caregiver", pk=caregiver.pk)
 
 
+@login_required
 def caregiver_profile_detail(request, pk):
     caregiver = get_object_or_404(CaregiverProfile, pk=pk)
+    # Deleted and restricted caregivers are gone for everyone but admins.
+    if hidden(caregiver) and not request.user.is_staff:
+        raise Http404
 
     # Only services the caregiver currently offers (unpicked ones are switched off).
     provided_services = CaregiverService.objects.filter(
@@ -224,12 +252,19 @@ def caregiver_profile_detail(request, pk):
     from collections import defaultdict
     from datetime import datetime, timedelta
 
+    # Only time still ahead: no past days, and today's slots from now on (#343).
+    now = timezone.localtime()
+    now_min = now.hour * 60 + now.minute
     open_by_day = defaultdict(list)
-    for slot in CaregiverAvailability.objects.filter(caregiver=caregiver).order_by(
-        "date", "start_time"
-    ):
+    for slot in CaregiverAvailability.objects.filter(
+        caregiver=caregiver, date__gte=now.date()
+    ).order_by("date", "start_time"):
         start_min = slot.start_time.hour * 60 + slot.start_time.minute
         end_min = slot.end_time.hour * 60 + slot.end_time.minute
+        if slot.date == now.date():
+            start_min = max(start_min, now_min)
+            if start_min >= end_min:
+                continue
         open_by_day[slot.date].append((start_min, end_min))
 
     blocked_by_day = defaultdict(list)
@@ -355,8 +390,23 @@ def edit_caregiver_service(request, pk, service_id):
         form = CaregiverServicesForm(request.POST, instance=service)
 
         if form.is_valid():
-            form.save()
-            return redirect("services", pk=caregiver.pk)
+            # Same check as Add: one listing per service type (#323, #344).
+            duplicate = (
+                CaregiverService.objects.filter(
+                    caregiver=caregiver,
+                    service_type=form.cleaned_data["service_type"],
+                )
+                .exclude(pk=service.pk)
+                .exists()
+            )
+            if duplicate:
+                form.add_error(
+                    "service_type",
+                    "You already have this service! Please edit your existing listing instead.",
+                )
+            else:
+                form.save()
+                return redirect("services", pk=caregiver.pk)
     else:
         form = CaregiverServicesForm(instance=service)
 
@@ -392,6 +442,13 @@ def caregiver_list(request):
     if params.get("looking_for") == "places":
         return redirect(explore_url("places:explore", params))
     if params.get("looking_for") == "pets":
+        return redirect(explore_url("opportunities:browse", params))
+    # Caregivers' Explore is Pets needing care; an old bookmark to this page
+    # would list caregivers under that heading (#310).
+    account = getattr(request.user, "account_profile", None)
+    if getattr(request.user, "caregiver_profile", None) or (
+        account is not None and account.role == "caregiver"
+    ):
         return redirect(explore_url("opportunities:browse", params))
     notice = ""
 
@@ -708,16 +765,22 @@ def manage_availability(request):
         }
         for slot in slots
     ]
+    # Care that runs past midnight shows on every day it covers (#318).
+    from bookings.availability import day_pieces
+
     calendar_bookings = [
         {
             "id": booking.id,
-            "date": timezone.localtime(booking.start_time).date().isoformat(),
-            "start": timezone.localtime(booking.start_time).strftime("%H:%M"),
-            "end": timezone.localtime(booking.end_time).strftime("%H:%M"),
+            "date": day.isoformat(),
+            "start": piece_start.strftime("%H:%M"),
+            "end": piece_end.strftime("%H:%M") if piece_end else "23:59",
             "status": booking.status,
             "pet": booking.pet_names if booking.pet else "Pet",
         }
         for booking in bookings
+        for day, piece_start, piece_end in day_pieces(
+            booking.start_time, booking.end_time
+        )
     ]
 
     return render(
@@ -859,6 +922,9 @@ def save_availability_changes(request):
                     raise ValueError("Choose a valid date and start/end time.")
                 if start >= end:
                     raise ValueError("End time must be after start time.")
+                past = past_time_error(day, end)
+                if past:
+                    raise ValueError(past)
 
                 if action == "create":
                     new_slots.append(

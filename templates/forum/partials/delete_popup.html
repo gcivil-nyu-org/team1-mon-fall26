@@ -1,0 +1,8 @@
+{# #304: Kat's Figma "Delete Post" and "Delete Comment": the author is asked before their post or comment is deleted. #}
+{% if delete_post %}
+  {% url 'forum:delete_post' delete_post.pk as action %}
+  {% include "forum/partials/delete_dialog.html" with kind="post" %}
+{% else %}
+  {% url 'forum:delete_comment' delete_comment.pk as action %}
+  {% include "forum/partials/delete_dialog.html" with kind="comment" anchor=delete_comment.pk %}
+{% endif %}

@@ -6,7 +6,7 @@
 {% block main_class %}page page-wide page-caregiver-profile{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'css/caregiver_public.css' %}?v=8">
+<link rel="stylesheet" href="{% static 'css/caregiver_public.css' %}?v=10">
 {% if is_own %}<link rel="stylesheet" href="{% static 'css/my_profile.css' %}?v=3">{% endif %}
 
 
@@ -91,7 +91,15 @@
     </article>
 
     <section class="caregiver-public-card caregiver-card-body">
-      <h2>Services</h2>
+      {% if is_own %}
+        {# #303: caregivers set and change their prices on My Services. #}
+        <div class="caregiver-services-head">
+          <h2>Services</h2>
+          <a class="btn btn-light btn-small caregiver-prices-link" href="{% url 'services' caregiver.pk %}">{% include "partials/pencil_icon.html" %} Services &amp; prices</a>
+        </div>
+      {% else %}
+        <h2>Services</h2>
+      {% endif %}
       {% if provided_services %}
         {# Prices are hidden on the profile for now; they're still saved with each service. #}
         <ul class="caregiver-service-tiles">
@@ -166,6 +174,8 @@
 
   {# Caregivers don't request care from themselves. #}
   {% if not is_own %}
+  {# Admins open profiles from Users to look into them, not to book. #}
+  {% if not user.is_staff %}
   <aside class="caregiver-booking-card">
     <span class="booking-deco booking-deco-sun" aria-hidden="true"></span>
     <span class="booking-deco booking-deco-pink" aria-hidden="true"></span>
@@ -182,6 +192,7 @@
       <a href="{% url 'messaging:message_caregiver' caregiver.pk %}" class="caregiver-message-button">Message {{ caregiver.first_name }}</a>
     {% endif %}
   </aside>
+  {% endif %}
   {% else %}
   {# #47: only the caregiver sees their email and address, as in Kat's Figma. #}
   <aside class="caregiver-private">

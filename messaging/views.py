@@ -9,8 +9,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.roles import is_caregiver
 from bookings.models import Booking
 from caregivers.models import CaregiverProfile
+from caregivers.visibility import without_hidden
 
 from reports.models import Report
 from .inbox import by_day, conversations_for, counterpart, describe, inbox
@@ -73,6 +75,11 @@ def _show(request, conversations, selected):
                 and selected.caregiver.accepting_new_bookings
             ),
             "placeholder": f"Message {other['first_name']}…",
+            # Who opened the chat decides the "No request yet" banner (#337): a
+            # caregiver can start one from an owner's care post.
+            "owner_started": (
+                bool(history) and history[0].sender_id == selected.owner_id
+            ),
         },
     )
 
@@ -112,13 +119,15 @@ def latest_message(request, pk):
 @login_required
 def message_caregiver(request, caregiver_pk):
     """An owner asks a caregiver questions before requesting care."""
-    # Deleted (inactive) caregiver accounts can't be messaged.
+    # Deleted and restricted caregiver accounts can't be messaged.
     caregiver = get_object_or_404(
-        CaregiverProfile, pk=caregiver_pk, user__isnull=False, user__is_active=True
+        without_hidden(CaregiverProfile.objects.filter(user__isnull=False)),
+        pk=caregiver_pk,
     )
-    if caregiver.user_id == request.user.pk or getattr(
-        request.user, "caregiver_profile", None
-    ):
+    if request.user.is_staff:
+        messages.info(request, "Admin accounts can’t message caregivers.")
+        return redirect("caregiver", pk=caregiver.pk)
+    if caregiver.user_id == request.user.pk or is_caregiver(request.user):
         messages.info(
             request,
             "Caregiver accounts reply to pet owners from Messages "

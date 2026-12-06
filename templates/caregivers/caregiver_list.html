@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="{% static 'css/caregiver_search.css' %}?v=8">
   {# The Pet / Service dropdowns are the same as on Pets needing care. #}
-  <link rel="stylesheet" href="{% static 'css/opportunities.css' %}?v=6">
+  <link rel="stylesheet" href="{% static 'css/opportunities.css' %}?v=7">
 
   <div class="search-page">
     <form method="get" class="search-hero" id="caregiver-search" autocomplete="off">
@@ -159,10 +159,13 @@
                 {% endif %}
                 <div class="result-title">
                   <h3>{{ caregiver.name }}</h3>
-                  <p class="result-place">
-                    {% include "partials/pin_icon.html" %}
-                    {{ caregiver.neighborhood|default:caregiver.service_area }}{% if origin and caregiver.distance is not None %} · {{ caregiver.distance|floatformat:1 }} mi away{% endif %}
-                  </p>
+                  {# No pin when the caregiver hasn't added where they are (#305). #}
+                  {% if caregiver.neighborhood or caregiver.service_area %}
+                    <p class="result-place">
+                      {% include "partials/pin_icon.html" %}
+                      {{ caregiver.neighborhood|default:caregiver.service_area }}{% if origin and caregiver.distance is not None %} · {{ caregiver.distance|floatformat:1 }} mi away{% endif %}
+                    </p>
+                  {% endif %}
                   {% if not caregiver.accepting_new_bookings %}<span class="availability-badge">Not taking new bookings</span>{% endif %}
                 </div>
               </div>
