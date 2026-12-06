@@ -87,13 +87,28 @@ if HTTPS:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
-    # nginx says whether the visitor used HTTPS.
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # The request header that says the visitor used HTTPS. The live site is
+    # behind CloudFront, which sends CloudFront-Forwarded-Proto
+    # (DJANGO_PROXY_SSL_HEADER=HTTP_CLOUDFRONT_FORWARDED_PROTO); nginx
+    # terminating HTTPS itself would send X-Forwarded-Proto.
+    SECURE_PROXY_SSL_HEADER = (
+        os.environ.get("DJANGO_PROXY_SSL_HEADER", "HTTP_X_FORWARDED_PROTO"),
+        "https",
+    )
     # Start short; raise once HTTPS has been working for a while.
     SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "3600"))
     CSRF_TRUSTED_ORIGINS = [
         f"https://{host}" for host in ALLOWED_HOSTS if host not in ("127.0.0.1",)
     ]
+
+# The address people should use, e.g. the CloudFront domain. Requests that
+# reach the site under another name (the plain-HTTP Elastic Beanstalk
+# address) are sent there (config/middleware.py). Empty: no redirect.
+CANONICAL_HOST = os.environ.get("DJANGO_CANONICAL_HOST", "").strip()
+if CANONICAL_HOST and CANONICAL_HOST not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(CANONICAL_HOST)
+    if HTTPS:
+        CSRF_TRUSTED_ORIGINS.append(f"https://{CANONICAL_HOST}")
 
 
 # Application definition
@@ -120,6 +135,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Before anything else: other addresses go to CANONICAL_HOST.
+    "config.middleware.CanonicalHostMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
