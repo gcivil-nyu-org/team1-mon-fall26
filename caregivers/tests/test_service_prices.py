@@ -1,6 +1,6 @@
-"""#303 No way to set a price on a caregiver service: caregivers get to My
-Services from their own profile and the Edit profile form, and set or change
-a service's price there."""
+"""#303 No way to set a price on a caregiver service. Prices aren't shown to
+pet owners yet, so the Services & prices links are hidden for now. The My
+Services page still works, and prices set there are kept."""
 
 from decimal import Decimal
 
@@ -12,32 +12,37 @@ from accounts.models import AccountProfile
 from .test_caregivers import CaregiverTestData
 
 
-class ServicePricesLinkTests(CaregiverTestData):
+class ServicePricesHiddenTests(CaregiverTestData):
     def setUp(self):
         super().setUp()
         self.mine = self.make_caregiver(user=self.user)
+        self.make_service(self.mine, price=Decimal("25.00"))
         self.services_url = reverse("services", args=[self.mine.pk])
         self.client.force_login(self.user)
 
-    def test_own_profile_links_to_services_and_prices(self):
+    def test_own_profile_has_no_prices_link(self):
         response = self.client.get(reverse("caregiver", args=[self.mine.pk]))
-        self.assertContains(response, f'href="{self.services_url}"')
-        self.assertContains(response, "Services &amp; prices")
+        self.assertContains(response, "<h2>Services</h2>")
+        self.assertNotContains(response, f'href="{self.services_url}"')
+        self.assertNotContains(response, "Services &amp; prices")
+        self.assertNotContains(response, "$25.00")
 
-    def test_other_people_dont_see_the_link(self):
+    def test_other_people_dont_see_prices(self):
         other = get_user_model().objects.create_user("kat", password="pw-12345!")
         self.client.force_login(other)
         response = self.client.get(reverse("caregiver", args=[self.mine.pk]))
         self.assertNotContains(response, self.services_url)
+        self.assertNotContains(response, "$25.00")
 
-    def test_edit_profile_points_to_services_and_prices(self):
+    def test_edit_profile_doesnt_mention_prices(self):
         response = self.client.get(
             reverse("edit_caregiver_profile", args=[self.mine.pk])
         )
-        self.assertContains(response, "Set a price for each one on")
-        self.assertContains(response, f'href="{self.services_url}"')
+        self.assertContains(response, "Owners can only request these.")
+        self.assertNotContains(response, "Set a price for each one on")
+        self.assertNotContains(response, f'href="{self.services_url}"')
 
-    def test_create_profile_has_no_link_yet(self):
+    def test_create_profile_doesnt_mention_prices(self):
         new = get_user_model().objects.create_user("new", password="pw-12345!")
         # Only caregiver accounts can open the create page (#359).
         AccountProfile.objects.create(user=new, role=AccountProfile.Role.CAREGIVER)

@@ -176,7 +176,7 @@
               {% if caregiver.listed_services %}
                 <ul class="service-chips" aria-label="Services">
                   {% for offer in caregiver.listed_services %}
-                    <li class="service-chip{% if offer.service_type_id == service.pk %} is-match{% endif %}" {% if offer.price is not None %}title="${{ offer.price }} / {{ offer.get_price_unit_display }}"{% endif %}>{{ offer.service_type.name }}</li>
+                    <li class="service-chip{% if offer.service_type_id == service.pk %} is-match{% endif %}">{{ offer.service_type.name }}</li>
                   {% endfor %}
                 </ul>
               {% endif %}
