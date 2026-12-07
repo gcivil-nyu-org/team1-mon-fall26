@@ -91,15 +91,8 @@
     </article>
 
     <section class="caregiver-public-card caregiver-card-body">
-      {% if is_own %}
-        {# #303: caregivers set and change their prices on My Services. #}
-        <div class="caregiver-services-head">
-          <h2>Services</h2>
-          <a class="btn btn-light btn-small caregiver-prices-link" href="{% url 'services' caregiver.pk %}">{% include "partials/pencil_icon.html" %} Services &amp; prices</a>
-        </div>
-      {% else %}
-        <h2>Services</h2>
-      {% endif %}
+      {# Prices are hidden for now, so there's no Services & prices button. #}
+      <h2>Services</h2>
       {% if provided_services %}
         {# Prices are hidden on the profile for now; they're still saved with each service. #}
         <ul class="caregiver-service-tiles">
