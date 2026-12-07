@@ -222,7 +222,9 @@ class FindCaregiversPageTests(SearchTestData):
         response = self.client.get(URL, {"address": "x", **NYU})
         self.assertContains(response, reverse("caregiver", args=[self.village.pk]))
         self.assertContains(response, "View profile")
-        self.assertContains(response, 'title="$25.00 / Per Walk">Dog walking</li>')
+        self.assertContains(response, '">Dog walking</li>')
+        # Prices are hidden for now, even when one is set.
+        self.assertNotContains(response, "$25.00")
 
     def test_map_data_has_results_but_never_addresses(self):
         response = self.client.get(URL, {"address": "x", **NYU})
