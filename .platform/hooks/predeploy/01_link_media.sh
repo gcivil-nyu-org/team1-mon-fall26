@@ -1,4 +1,6 @@
 #!/bin/bash
+# Changing an environment variable runs .platform/confighooks instead of
+# .platform/hooks, so .platform/confighooks/predeploy has a copy of this file.
 set -e
 
 MEDIA_DIR="/var/app/data/media"
