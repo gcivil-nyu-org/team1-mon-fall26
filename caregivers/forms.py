@@ -68,6 +68,8 @@ class CaregiverProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Checked in the browser by photo_limit.js (O-05), as the page says.
+        self.fields["profile_photo"].widget.attrs["data-max-mb"] = 5
         # Required for new entries; the model allows blank so older profiles
         # without an address still load.
         self.fields["address"].required = True
