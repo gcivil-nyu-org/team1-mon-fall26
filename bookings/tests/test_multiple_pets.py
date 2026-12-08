@@ -86,7 +86,10 @@ class RequestTests(MultiplePetsData):
         )
 
     def test_request_for_two_pets(self):
-        data = self.form_data(pets=[self.luna.pk, self.pet.pk])
+        # Pet sitting: Dog walking is only for dogs (X-09).
+        data = self.form_data(
+            pets=[self.luna.pk, self.pet.pk], service_type=self.sitting.pk
+        )
         response = self.client.post(CREATE_URL, data)
         booking = Booking.objects.get()
         self.assertRedirects(response, booking.get_absolute_url())
@@ -94,8 +97,8 @@ class RequestTests(MultiplePetsData):
         self.assertEqual(booking.pet, self.pet)
         self.assertEqual(set(booking.pets.all()), {self.pet, self.luna})
         response = self.client.get(booking.get_absolute_url())
-        self.assertContains(response, "<h1>Biscuit &amp; Luna · Dog walking</h1>")
-        self.assertContains(response, "Biscuit &amp; Luna · Dog walking")
+        self.assertContains(response, "<h1>Biscuit &amp; Luna · Pet sitting</h1>")
+        self.assertContains(response, "Biscuit &amp; Luna · Pet sitting")
         # A declined request offers to ask someone else for the same pets.
         booking.status = Booking.Status.DECLINED
         booking.save()
@@ -104,7 +107,10 @@ class RequestTests(MultiplePetsData):
 
     def test_form_save_without_the_view(self):
         form = BookingRequestForm(
-            data=self.form_data(pets=[self.archie.pk, self.luna.pk]), owner=self.owner
+            data=self.form_data(
+                pets=[self.archie.pk, self.luna.pk], service_type=self.sitting.pk
+            ),
+            owner=self.owner,
         )
         self.assertTrue(form.is_valid())
         booking = form.save(commit=False)
