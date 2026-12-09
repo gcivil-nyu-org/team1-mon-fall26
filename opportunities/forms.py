@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django import forms
@@ -21,9 +22,17 @@ NOT_FOUND = (
     "Try a neighborhood, ZIP code or street address."
 )
 BOROUGHS = {
-    name.lower(): name
-    for name in ("Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island")
+    "manhattan": "Manhattan",
+    "brooklyn": "Brooklyn",
+    "queens": "Queens",
+    "bronx": "Bronx",
+    "the bronx": "Bronx",
+    "staten island": "Staten Island",
 }
+# "Brooklyn, NY" or "Park Slope, Brooklyn, New York": the state adds nothing.
+STATE = re.compile(r",?\s*(?:ny|new york)\s*$", re.IGNORECASE)
+# Saved by migration 0003 for an old post whose owner had no neighborhood.
+WHOLE_CITY = "New York City"
 
 
 class CareOpportunityForm(forms.ModelForm):
@@ -110,8 +119,12 @@ class CareOpportunityForm(forms.ModelForm):
         ZIP code is kept, never a street address (C-08), and it has to be a
         real place in New York City (O-08)."""
         text = self.cleaned_data["location"].strip()
+        if text == WHOLE_CITY and self.instance.location == WHOLE_CITY:
+            # An old post can be edited without picking a new location.
+            return text
         if find_zip_code(text):
             return text
+        text = STATE.sub("", text).strip() or text
         if text.lower() in BOROUGHS:
             return BOROUGHS[text.lower()]
         place = find_neighborhood(text)

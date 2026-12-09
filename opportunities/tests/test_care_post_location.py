@@ -41,6 +41,25 @@ class CarePostLocationTests(CareOpportunityTests):
         self.assertEqual(self.location("11215")[0], "11215")
         self.assertEqual(self.location("queens")[0], "Queens")
 
+    def test_the_bronx_and_the_state_are_understood(self):
+        self.assertEqual(self.location("the Bronx")[0], "Bronx")
+        self.assertEqual(self.location("Brooklyn, NY")[0], "Brooklyn")
+        self.assertEqual(self.location("Staten Island, New York")[0], "Staten Island")
+        self.assertEqual(
+            self.location("Park Slope, Brooklyn, NY")[0], "Park Slope, Brooklyn"
+        )
+
+    def test_old_post_saved_as_the_whole_city_can_still_be_edited(self):
+        self.opportunity.location = "New York City"
+        form = CareOpportunityForm(
+            data=self.form_data(location="New York City"),
+            instance=self.opportunity,
+            owner=self.owner,
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        # A new post can't pick the whole city.
+        self.assertIsNotNone(self.location("New York City")[1])
+
     @mock.patch("opportunities.forms.geocode")
     def test_made_up_text_is_refused_without_a_lookup(self, geocode):
         location, errors = self.location("asdfgh qwerty")
@@ -91,3 +110,18 @@ class HideStreetAddressesMigrationTests(CareOpportunityTests):
         kept.refresh_from_db()
         self.assertEqual(self.opportunity.location, "Park Slope, Brooklyn")
         self.assertEqual(kept.location, "11215")
+
+    def test_without_an_owner_neighborhood_the_borough_is_used(self):
+        AccountProfile.objects.filter(user=self.owner).update(neighborhood="")
+        migration = import_module("opportunities.migrations.0003_hide_street_addresses")
+        for address, expected in (
+            ("215 6th Ave, Brooklyn, NY", "Brooklyn"),
+            ("10 E 2nd St, the Bronx", "Bronx"),
+            ("70 Washington Sq S, New York", "New York City"),
+        ):
+            CareOpportunity.objects.filter(pk=self.opportunity.pk).update(
+                location=address
+            )
+            migration.hide_street_addresses(apps, None)
+            self.opportunity.refresh_from_db()
+            self.assertEqual(self.opportunity.location, expected)
