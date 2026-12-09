@@ -50,6 +50,15 @@ def offered_service_type_ids(caregiver):
     )
 
 
+def is_dog(pet):
+    return pet.pet_type is not None and pet.pet_type.name.lower() == "dog"
+
+
+def join_names(names):
+    """["Clover"] -> "Clover"; ["Clover", "Miso"] -> "Clover and Miso"."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 class BookingRequestForm(forms.ModelForm):
     """Lets a signed-in owner request care for one or more of their own pets.
     With several pets, the caregiver works out the price."""
@@ -153,6 +162,34 @@ class BookingRequestForm(forms.ModelForm):
         super()._save_m2m()
         self.instance.pets.set(self.cleaned_data["pets"])
 
+    def _check_pets_fit(self, pets, service_type, caregiver):
+        """A dog service only for dogs, and only pet types the caregiver
+        takes care of (X-09: Dog walking could be requested for a rabbit)."""
+        if service_type.name.lower().startswith("dog"):
+            others = [pet.name for pet in pets if not is_dog(pet)]
+            if others:
+                self.add_error(
+                    "service_type",
+                    f"{service_type.name} is only for dogs. "
+                    f"Pick another service for {join_names(others)}.",
+                )
+                return
+        if caregiver is None:
+            return
+        supported = set(caregiver.supported_pet_types.values_list("pk", flat=True))
+        if supported:
+            others = [
+                f"{pet.name} ({pet.pet_type})"
+                for pet in pets
+                if pet.pet_type_id not in supported
+            ]
+            if others:
+                self.add_error(
+                    "pets",
+                    f"{caregiver.name} doesn't take care of this kind of pet: "
+                    f"{join_names(others)}.",
+                )
+
     def clean_start_time(self):
         start = self.cleaned_data["start_time"]
         if start <= timezone.now():
@@ -185,6 +222,10 @@ class BookingRequestForm(forms.ModelForm):
                 self.add_error(
                     "service_type", "This caregiver doesn't offer that service."
                 )
+
+        pets = cleaned.get("pets")
+        if pets and service_type and "service_type" not in self.errors:
+            self._check_pets_fit(pets, service_type, caregiver)
 
         if caregiver and start and end and "start_time" not in self.errors:
             # Only time the caregiver opened on their calendar (#297, #307).
