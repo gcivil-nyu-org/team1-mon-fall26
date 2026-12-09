@@ -14,6 +14,20 @@ from .models import (
 )
 
 
+def split_name(caregiver):
+    """The profile's name as (first, last). Splitting at the first space
+    turned "[QA] Cara" + "Giver" into "[QA]" + "Cara Giver" on every edit
+    (C-04). The account keeps both parts since #321, so use them; only a
+    profile without them is split at the first space."""
+    user = caregiver.user
+    if user is not None and user.first_name:
+        parts = (user.first_name.strip(), user.last_name.strip())
+        if " ".join(p for p in parts if p) == caregiver.name:
+            return parts
+    first, _, last = caregiver.name.partition(" ")
+    return first, last
+
+
 class CaregiverProfileForm(forms.ModelForm):
     # Saved together as the profile's `name`.
     first_name = forms.CharField(max_length=50, label="First name")
@@ -82,7 +96,7 @@ class CaregiverProfileForm(forms.ModelForm):
             "required"
         ] = "Pick at least one pet type."
         if self.instance.pk and self.instance.name:
-            first, _, last = self.instance.name.partition(" ")
+            first, last = split_name(self.instance)
             self.initial.setdefault("first_name", first)
             self.initial.setdefault("last_name", last)
         # Older profiles saved an exact number of years; show the range it falls in.
