@@ -213,7 +213,9 @@ class PersonalInfoForm(forms.Form):
     )
     photo = forms.ImageField(
         required=False,
-        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png"}),
+        widget=forms.FileInput(
+            attrs={"accept": "image/jpeg,image/png", "data-max-mb": MAX_PHOTO_MB}
+        ),
         error_messages={"invalid_image": "Upload a JPG or PNG photo."},
     )
 
