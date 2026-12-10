@@ -246,11 +246,11 @@ class CareOpportunityTests(TestCase):
         self.client.force_login(self.owner)
         response = self.client.post(
             reverse("opportunities:edit", args=[self.opportunity.pk]),
-            self.form_data(location="New location", service_type=self.other_service.pk),
+            self.form_data(location="Astoria", service_type=self.other_service.pk),
         )
         self.assertEqual(response.status_code, 302)
         self.opportunity.refresh_from_db()
-        self.assertEqual(self.opportunity.location, "New location")
+        self.assertEqual(self.opportunity.location, "Astoria (Central), Queens")
         self.assertEqual(self.opportunity.service_type, self.other_service)
         self.assertEqual(self.opportunity.pet, self.pet)
 

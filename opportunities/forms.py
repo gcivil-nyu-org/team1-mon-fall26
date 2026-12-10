@@ -1,10 +1,13 @@
+import re
 from datetime import timedelta
 
 from django import forms
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from caregivers.geocoding import HOUSE_NUMBER, GeocodingUnavailable, geocode
 from caregivers.models import ServiceType
+from caregivers.search import find_neighborhood, find_zip_code, nearest_neighborhood
 from pets.models import Pet
 
 from .models import CareOpportunity
@@ -13,6 +16,23 @@ from .models import CareOpportunity
 # typo can't post care for the year 2140 or 9999.
 MAX_DAYS_AHEAD = 365
 MAX_LENGTH = timedelta(days=30)
+
+NOT_FOUND = (
+    "We couldn't find this place in New York City. "
+    "Try a neighborhood, ZIP code or street address."
+)
+BOROUGHS = {
+    "manhattan": "Manhattan",
+    "brooklyn": "Brooklyn",
+    "queens": "Queens",
+    "bronx": "Bronx",
+    "the bronx": "Bronx",
+    "staten island": "Staten Island",
+}
+# "Brooklyn, NY" or "Park Slope, Brooklyn, New York": the state adds nothing.
+STATE = re.compile(r",?\s*(?:ny|new york)\s*$", re.IGNORECASE)
+# Saved by migration 0003 for an old post whose owner had no neighborhood.
+WHOLE_CITY = "New York City"
 
 
 class CareOpportunityForm(forms.ModelForm):
@@ -45,7 +65,7 @@ class CareOpportunityForm(forms.ModelForm):
             ),
             "location": forms.TextInput(
                 attrs={
-                    "placeholder": "Neighborhood, city, or address",
+                    "placeholder": "Neighborhood, ZIP code or address",
                 }
             ),
         }
@@ -93,6 +113,38 @@ class CareOpportunityForm(forms.ModelForm):
             "end_clock",
         ):
             self.fields[field_name].widget.attrs["class"] = "post-form-input"
+
+    def clean_location(self):
+        """Every caregiver can read a care post, so only its neighborhood or
+        ZIP code is kept, never a street address (C-08), and it has to be a
+        real place in New York City (O-08)."""
+        text = self.cleaned_data["location"].strip()
+        if text == WHOLE_CITY and self.instance.location == WHOLE_CITY:
+            # An old post can be edited without picking a new location.
+            return text
+        if find_zip_code(text):
+            return text
+        text = STATE.sub("", text).strip() or text
+        if text.lower() in BOROUGHS:
+            return BOROUGHS[text.lower()]
+        place = find_neighborhood(text)
+        if place is None and not HOUSE_NUMBER.match(text):
+            # GeoSearch guesses a place for any words ("New location").
+            raise ValidationError(NOT_FOUND)
+        if place is None:
+            try:
+                location = geocode(text)
+            except GeocodingUnavailable:
+                raise ValidationError(
+                    "Address search is unavailable right now. "
+                    "Enter a neighborhood or ZIP code instead."
+                )
+            if location is None:
+                raise ValidationError(NOT_FOUND)
+            place = nearest_neighborhood(
+                float(location.latitude), float(location.longitude)
+            )
+        return f"{place['name']}, {place['borough']}"
 
     def clean(self):
         cleaned = super().clean()
