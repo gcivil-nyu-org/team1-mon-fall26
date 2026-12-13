@@ -180,6 +180,9 @@ Travis deploys to AWS Elastic Beanstalk after a build on `develop` or `main` pas
 | `develop` | `pawpal-integration` (integration) | see the Elastic Beanstalk console |
 | `main` | `pawpal-env` (live site) | https://d31c94o9ei2sqf.cloudfront.net/ |
 
+**Old Link:** http://pawpal-env.eba-x2trrt2m.us-east-2.elasticbeanstalk.com
+- The old link is plain HTTP, and it now automatically redirects to the secure HTTPS address above.
+
 Merging a pull request into `develop` updates the integration environment; releasing `develop` into `main` updates the live site. Pull requests and other branches are only checked, never deployed, and a failing build never deploys.
 
 The deploy uses `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from the Travis repository settings. Never put AWS keys in the repository.
