@@ -49,9 +49,16 @@ def home_view(request):
 def signup_view(request):
     if request.method == "POST":
         form = SignUpForm(request.POST)
-        if form.is_valid() and getattr(form, "existing_user", None) is not None:
-            # Same page as a new sign-up; the owner gets an email about it (#317).
-            send_signup_existing_email(request, form.existing_user)
+        existing = getattr(form, "existing_user", None) if form.is_valid() else None
+        if existing is not None:
+            # Same page as a new sign-up, so the page doesn't say which emails
+            # have an account (#317). An account that never confirmed its
+            # email gets a new confirmation link (signing up again is how
+            # people retry); a confirmed one gets a note to log in instead.
+            if needs_verification(existing):
+                send_verification_email(request, existing)
+            else:
+                send_signup_existing_email(request, existing)
             request.session[SENT_TO] = form.cleaned_data["email"]
             return redirect("verify_email_sent")
         if form.is_valid():

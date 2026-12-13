@@ -1,5 +1,7 @@
 from django import forms
 
+from accounts.forms import MAX_PHOTO_MB
+
 from .geocoding import GeocodingUnavailable, geocode
 from .models import (
     EXPERIENCE_CHOICES,
@@ -10,6 +12,20 @@ from .models import (
     experience_range,
     CaregiverAvailability,
 )
+
+
+def split_name(caregiver):
+    """The profile's name as (first, last). Splitting at the first space
+    turned "[QA] Cara" + "Giver" into "[QA]" + "Cara Giver" on every edit
+    (C-04). The account keeps both parts since #321, so use them; only a
+    profile without them is split at the first space."""
+    user = caregiver.user
+    if user is not None and user.first_name:
+        parts = (user.first_name.strip(), user.last_name.strip())
+        if " ".join(p for p in parts if p) == caregiver.name:
+            return parts
+    first, _, last = caregiver.name.partition(" ")
+    return first, last
 
 
 class CaregiverProfileForm(forms.ModelForm):
@@ -35,6 +51,8 @@ class CaregiverProfileForm(forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         required=False,
     )
+    # C-15: Django's own "Clear" box was hidden, so a photo couldn't be removed.
+    remove_photo = forms.BooleanField(required=False, label="Remove current photo")
 
     class Meta:
         model = CaregiverProfile
@@ -60,6 +78,7 @@ class CaregiverProfileForm(forms.ModelForm):
             "address": forms.TextInput(
                 attrs={"placeholder": "e.g. 70 Washington Square South"}
             ),
+            "profile_photo": forms.FileInput(attrs={"accept": "image/*"}),
         }
         labels = {
             "address": "Address",
@@ -68,6 +87,8 @@ class CaregiverProfileForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Checked in the browser by photo_limit.js (O-05), as the page says.
+        self.fields["profile_photo"].widget.attrs["data-max-mb"] = 5
         # Required for new entries; the model allows blank so older profiles
         # without an address still load.
         self.fields["address"].required = True
@@ -77,7 +98,7 @@ class CaregiverProfileForm(forms.ModelForm):
             "required"
         ] = "Pick at least one pet type."
         if self.instance.pk and self.instance.name:
-            first, _, last = self.instance.name.partition(" ")
+            first, last = split_name(self.instance)
             self.initial.setdefault("first_name", first)
             self.initial.setdefault("last_name", last)
         # Older profiles saved an exact number of years; show the range it falls in.
@@ -89,6 +110,17 @@ class CaregiverProfileForm(forms.ModelForm):
         # without map coordinates, and the view tells the caregiver.
         self.geocoding_unavailable = False
         self._location = None
+        # The saved photo, deleted once it's replaced or removed (C-15).
+        self._old_photo = self.instance.profile_photo.name or ""
+
+    def clean_profile_photo(self):
+        photo = self.cleaned_data.get("profile_photo")
+        # C-03: the page says up to 5 MB, as for account and pet photos.
+        if photo and photo.size > MAX_PHOTO_MB * 1024 * 1024:
+            raise forms.ValidationError(
+                f"Photo must be smaller than {MAX_PHOTO_MB} MB."
+            )
+        return photo
 
     def clean_years_of_experience(self):
         return experience_range(self.cleaned_data["years_of_experience"])
@@ -144,10 +176,21 @@ class CaregiverProfileForm(forms.ModelForm):
             # Don't keep coordinates that belong to an old address.
             caregiver.latitude = caregiver.longitude = None
             caregiver.neighborhood = ""
+        new_photo = self.add_prefix("profile_photo") in self.files
+        if self.cleaned_data.get("remove_photo") and not new_photo:
+            caregiver.profile_photo = None
         if commit:
             caregiver.save()
             self.save_m2m()
+            self.delete_old_photo()
         return caregiver
+
+    def delete_old_photo(self):
+        """Delete the previous photo file once it's been replaced or removed,
+        so its URL stops working (C-15)."""
+        current = self.instance.profile_photo.name or ""
+        if self._old_photo and self._old_photo != current:
+            self.instance.profile_photo.storage.delete(self._old_photo)
 
 
 class CaregiverServicesForm(forms.ModelForm):

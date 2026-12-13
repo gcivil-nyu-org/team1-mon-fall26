@@ -47,6 +47,70 @@ HOUSE_NUMBER = re.compile(r"^\s*(\d+(?:-\d+)?)\b")
 
 ZIP_CODE = re.compile(r"^\d{5}$")
 
+# GeoSearch puts the best-known address first even when the text names another
+# borough ("215 6th Ave, Brooklyn" came back as 215 6 Avenue in SoHo), so when
+# a borough is typed after the street, look through this many matches for one
+# in that borough.
+BOROUGH_MATCHES = 10
+BOROUGHS = {
+    "manhattan": "Manhattan",
+    "brooklyn": "Brooklyn",
+    "queens": "Queens",
+    "bronx": "Bronx",
+    "the bronx": "Bronx",
+    "staten island": "Staten Island",
+}
+BOROUGH_AT_END = re.compile(
+    r"(?:^|[\s,])(manhattan|brooklyn|queens|(?:the )?bronx|staten island)"
+    r"(?:,?\s*(?:ny|new york))?(?:,?\s*\d{5})?\s*$",
+    re.IGNORECASE,
+)
+
+
+# Spellings of the same street word, so "6th Ave" matches "6 AVENUE".
+STREET_WORDS = {
+    "ave": "avenue",
+    "av": "avenue",
+    "st": "street",
+    "str": "street",
+    "blvd": "boulevard",
+    "pl": "place",
+    "rd": "road",
+    "dr": "drive",
+    "sq": "square",
+    "pkwy": "parkway",
+    "ln": "lane",
+    "ct": "court",
+    "ter": "terrace",
+    "hwy": "highway",
+    "e": "east",
+    "w": "west",
+    "n": "north",
+    "s": "south",
+}
+ORDINAL = re.compile(r"^(\d+)(?:st|nd|rd|th)$")
+
+
+def _street_words(text):
+    """The street part of an address as comparable words:
+    "215 6th Ave, Brooklyn" -> ["6", "avenue"]."""
+    street = HOUSE_NUMBER.sub("", text.split(",")[0]).lower()
+    words = []
+    for word in re.findall(r"[a-z0-9]+", street):
+        ordinal = ORDINAL.match(word)
+        words.append(ordinal.group(1) if ordinal else STREET_WORDS.get(word, word))
+    return words
+
+
+def typed_borough(address):
+    """The borough written after the street ("215 6th Ave, Brooklyn" ->
+    "Brooklyn"), or "". A borough inside a street name ("Queens Blvd") or
+    alone doesn't count."""
+    match = BOROUGH_AT_END.search(address or "")
+    if not match or not address[: match.start(1)].strip(" ,"):
+        return ""
+    return BOROUGHS[match.group(1).lower()]
+
 
 def _zip_code_location(code):
     """The center of an NYC ZIP code as a Location, or None if it isn't one."""
@@ -133,23 +197,41 @@ def geocode(address):
     if ZIP_CODE.match(address):
         return _zip_code_location(address)
 
-    data = _fetch(GEOSEARCH_URL, {"text": address, "size": 1})
+    borough = typed_borough(address)
+    data = _fetch(
+        GEOSEARCH_URL, {"text": address, "size": BOROUGH_MATCHES if borough else 1}
+    )
 
     features = data.get("features") or []
-    if not features:
-        return None
-
-    longitude, latitude = features[0]["geometry"]["coordinates"][:2]
-    properties = features[0].get("properties", {})
-    label = properties.get("label") or ""
-
-    # GeoSearch always returns its closest guess, even for addresses outside
-    # NYC ("1 Hudson Pl, Hoboken" comes back as "45 HUDSON PLACE, Staten
-    # Island"). If the caregiver typed a house number, the match must have it.
     typed = HOUSE_NUMBER.match(address)
-    matched = HOUSE_NUMBER.match(label)
-    if typed and (not matched or typed.group(1) != matched.group(1)):
+    if borough:
+        # Only matches in the borough that was typed and, for an address,
+        # on the same street ("215 6th Ave, Brooklyn" isn't 215 North 6th
+        # Street) (C-09, O-01).
+        street = _street_words(address[: BOROUGH_AT_END.search(address).start(1)])
+        features = [
+            f
+            for f in features
+            if f.get("properties", {}).get("borough") == borough
+            and (
+                not typed or _street_words(f["properties"].get("label") or "") == street
+            )
+        ]
+    for candidate in features:
+        label = candidate.get("properties", {}).get("label") or ""
+        matched = HOUSE_NUMBER.match(label)
+        # GeoSearch always returns its closest guess, even for addresses
+        # outside NYC ("1 Hudson Pl, Hoboken" comes back as "45 HUDSON PLACE,
+        # Staten Island"). If a house number was typed, the match must have it.
+        if not typed or (matched and typed.group(1) == matched.group(1)):
+            break
+        if not borough:
+            return None
+    else:
         return None
+
+    longitude, latitude = candidate["geometry"]["coordinates"][:2]
+    properties = candidate.get("properties", {})
 
     return Location(
         latitude=_round(latitude),

@@ -118,7 +118,9 @@ class PetForm(forms.ModelForm):
             "emergency_contact_phone": "Emergency phone",
         }
         widgets = {
-            "photo": forms.FileInput(attrs={"accept": "image/*"}),
+            "photo": forms.FileInput(
+                attrs={"accept": "image/*", "data-max-mb": MAX_PHOTO_MB}
+            ),
             "name": forms.TextInput(attrs={"placeholder": "e.g. Pepper"}),
             "food": forms.TextInput(
                 attrs={"placeholder": "e.g. Timothy hay, kibble brand"}

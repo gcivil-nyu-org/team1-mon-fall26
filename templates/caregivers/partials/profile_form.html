@@ -34,6 +34,7 @@
               {{ form.profile_photo }}
             </div>
               <p class="caregiver-hint">JPG or PNG, up to 5 MB</p>
+              {% if form.instance.profile_photo %}<label class="checkbox caregiver-remove-photo">{{ form.remove_photo }} {{ form.remove_photo.label }}</label>{% endif %}
               {{ form.profile_photo.errors }}
             </div>
           </div>
