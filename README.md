@@ -196,9 +196,3 @@ The deploy uses `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from the Travis 
 - Keep dependencies documented in `requirements.txt`.
 - To add a package, install it and then add one line to `requirements.txt` by hand (for example `whitenoise==6.12.0`). Avoid `pip freeze > requirements.txt` in Windows PowerShell. It saves the file as UTF-16, which GitHub can't display, and it lists every package in your environment.
 - When committing, add files by name (`git add path/to/file`) rather than `git add .`, so `db.sqlite3` isn't committed by accident.
-
-## Project Status
-
-PawPal is currently under active development.
-
-The initial project structure and Django applications have been established. Features will be added and integrated through the team's development workflow.
