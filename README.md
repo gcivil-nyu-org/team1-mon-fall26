@@ -178,7 +178,7 @@ Travis deploys to AWS Elastic Beanstalk after a build on `develop` or `main` pas
 | Branch | Environment | URL |
 |---|---|---|
 | `develop` | `pawpal-integration` (integration) | see the Elastic Beanstalk console |
-| `main` | `pawpal-env` (live site) | http://pawpal-env.eba-x2trrt2m.us-east-2.elasticbeanstalk.com |
+| `main` | `pawpal-env` (live site) | https://d31c94o9ei2sqf.cloudfront.net/ |
 
 Merging a pull request into `develop` updates the integration environment; releasing `develop` into `main` updates the live site. Pull requests and other branches are only checked, never deployed, and a failing build never deploys.
 
