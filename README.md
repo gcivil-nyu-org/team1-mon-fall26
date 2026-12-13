@@ -125,7 +125,7 @@ PawPal's interface and user experience are being designed collaboratively using 
 
 The team will use shared designs and interface references to guide frontend development and maintain consistency across the application.
 
-**Figma Design:** [Pawpal UI Design](https://www.figma.com/design/XS0GeKg7ctmZmmoAKKz1od/PawPal-UI-Design?node-id=5301-28&t=uCryBnvMDCdTBPWc-1)
+**Figma Design:** [Pawpal UI Design](https://www.figma.com/design/HqyV33eTTMQYL32HIdlHRV/PawPal-UI-Design--Final-?node-id=5301-28&t=sspKxXQIq2gjOAOl-1)
 
 ## Development Workflow
 
@@ -178,7 +178,10 @@ Travis deploys to AWS Elastic Beanstalk after a build on `develop` or `main` pas
 | Branch | Environment | URL |
 |---|---|---|
 | `develop` | `pawpal-integration` (integration) | see the Elastic Beanstalk console |
-| `main` | `pawpal-env` (live site) | http://pawpal-env.eba-x2trrt2m.us-east-2.elasticbeanstalk.com |
+| `main` | `pawpal-env` (live site) | https://d31c94o9ei2sqf.cloudfront.net/ |
+
+**Old Link:** http://pawpal-env.eba-x2trrt2m.us-east-2.elasticbeanstalk.com
+- The old link is plain HTTP, and it now automatically redirects to the secure HTTPS address above.
 
 Merging a pull request into `develop` updates the integration environment; releasing `develop` into `main` updates the live site. Pull requests and other branches are only checked, never deployed, and a failing build never deploys.
 
@@ -193,9 +196,3 @@ The deploy uses `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from the Travis 
 - Keep dependencies documented in `requirements.txt`.
 - To add a package, install it and then add one line to `requirements.txt` by hand (for example `whitenoise==6.12.0`). Avoid `pip freeze > requirements.txt` in Windows PowerShell. It saves the file as UTF-16, which GitHub can't display, and it lists every package in your environment.
 - When committing, add files by name (`git add path/to/file`) rather than `git add .`, so `db.sqlite3` isn't committed by accident.
-
-## Project Status
-
-PawPal is currently under active development.
-
-The initial project structure and Django applications have been established. Features will be added and integrated through the team's development workflow.
