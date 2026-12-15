@@ -37,6 +37,11 @@ class PetFitTests(BookingTestData):
         self.assertFalse(form.is_valid())
         self.assertIn("this kind of pet: Clover (Rabbit)", form.errors["pets"][0])
 
+    def test_pet_type_the_caregiver_takes_is_fine(self):
+        self.caregiver.supported_pet_types.set([self.clover.pet_type])
+        form = self.form(pets=[self.clover.pk], service_type=self.sitting.pk)
+        self.assertTrue(form.is_valid(), form.errors)
+
     def test_names(self):
         self.assertEqual(join_names(["A"]), "A")
         self.assertEqual(join_names(["A", "B", "C"]), "A, B and C")
