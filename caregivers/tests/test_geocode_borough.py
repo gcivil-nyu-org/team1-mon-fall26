@@ -53,3 +53,11 @@ class GeocodeBoroughTests(SimpleTestCase):
     def test_without_a_borough_the_first_match_is_used(self, urlopen):
         urlopen.return_value = geosearch_response([SOHO])
         self.assertEqual(geocode("215 6th Ave").neighborhood, "SoHo")
+
+    def test_wrong_house_number_is_skipped_for_the_right_one(self, urlopen):
+        # Both on 6 Avenue in Brooklyn; only the second has the typed number.
+        right = hit("215 6 AVENUE, Brooklyn, NY, USA", "Park Slope", "Brooklyn")
+        urlopen.return_value = geosearch_response([PARK_SLOPE, right])
+        location = geocode("215 6th Ave, Brooklyn")
+        self.assertEqual(location.neighborhood, "Park Slope")
+        self.assertEqual(location.borough, "Brooklyn")
